@@ -134,7 +134,9 @@ network_model.antitrust_model_spec <- function(spec, ...) {
         if (nested) {
             correction <- outer(group, group, "==") *
                 matrix(within * (1 / lambda - 1), n, n, byrow = TRUE)
-            slopes <- slopes + correction - diag(1 / lambda, nrow = n)
+            slopes <- slopes + correction
+            # Avoid cancellation of large reciprocal terms in singleton nests.
+            diag(slopes) <- (s - 1) + (within - 1) * (1 / lambda - 1)
         } else {
             slopes <- slopes - diag(n)
         }

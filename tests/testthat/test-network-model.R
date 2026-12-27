@@ -59,3 +59,10 @@ test_that("unsupported selector and calibration variants cannot silently change 
     spec$conduct <- "cournot"
     expect_error(network_model(spec), "valid antitrust_model_spec")
 })
+
+test_that("singleton nests preserve the flat Logit derivative at small sigma", {
+    market <- network_model(model_spec("logit_nests", "bertrand"))
+    out <- market$evaluate(1, 1, 1, 100, TRUE, "a", 1e-16)
+    expect_equal(as.numeric(out$q), 50)
+    expect_equal(out$dq[1, 1], -25)
+})
