@@ -1,3 +1,8 @@
+# antitrust 1.0.1.9021
+
+- `network_model()` exposes final demand, its price Jacobian and strategic
+  profit weights to simultaneous production networks.
+
 # antitrust 1.0.1.9020
 
 - Rename the state argument from `preMerger` to `pre`. For each counterfactual
