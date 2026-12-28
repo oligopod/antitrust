@@ -47,6 +47,10 @@ A negative change in basis points means depositors receive a lower rate.
 The \dQuote{Deposit rates in the Philadelphia National Bank example}
 section of \code{vignette("Models", package = "antitrust")} compares
 these results with a BLP specification with supplied rate coefficients.
+The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
+varies the outside share and the appeal of the consolidated bank.
+The antitrustBayes guide uses an illustrative outside share of 1.5 percent
+and supplies the rate coefficient, so its forecasts use different assumptions.
 
 The Supreme Court ruled against the proposed merger on June 17, 1963. The
 district court entered final judgment on July 16, 1963. The parties had

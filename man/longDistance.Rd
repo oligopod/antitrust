@@ -24,22 +24,34 @@ common ownership, the merged firm would keep the customers who switched
 to AT&T.
 }
 \details{
-The example uses AT&T's margin to predict MCI's margin. Both rounded
-margins come from a Logit model, so this exercise checks internal
-consistency and provides no independent evidence about costs. With a
-market elasticity of -0.7, the published simulation predicts price
-increases of 4.86 percent for AT&T and 26.12 percent for MCI. Rounding
-can affect the calibration.
+Both calibrations use a market elasticity of -0.7 and margin data
+to estimate the outside share and price sensitivity.
+Using AT&T's margin alone predicts an MCI margin of 25.73 percent.
+Fitting both rounded margins brings MCI's predicted price increase
+from 26.19 to 26.11 percent, close to the published 26.12 percent.
+The two input margins themselves come from a Logit model, so the
+comparison checks internal consistency and provides no independent
+evidence about costs.
 
 This hypothetical merger has no agency decision or decision date.
 }
 \examples{
 d <- longDistance
-fit <- with(d, antitrust::calibrate("logit", "bertrand", variant = "alm",
-  prices = prices, shares = shares, ownerPre = ownerPre, labels = product,
-  margins = ifelse(product == "ATT", margins, NA_real_), mktElast = -0.7))
-cbind(reference = d$margins, fitted = calcMargins(fit))
-100 * calcPriceDelta(simulate(fit, counterfactual(ownership = d$ownerPost)))
+fitCalls <- function(m) {
+  antitrust::calibrate("logit", "bertrand", variant = "alm", prices = d$prices,
+    shares = d$shares, ownerPre = d$ownerPre, labels = d$product,
+    margins = m, mktElast = -0.7)
+}
+att <- fitCalls(ifelse(d$product == "ATT", d$margins, NA_real_))
+both <- fitCalls(d$margins)
+cbind(reference = d$margins, attOnly = calcMargins(att), both = calcMargins(both))
+
+# Percentage price increases for the two parties in the published simulation.
+deal <- counterfactual(ownership = d$ownerPost)
+parties <- match(c("ATT", "MCI"), d$product)
+data.frame(carrier = d$product[parties], published = c(4.86, 26.12),
+  attOnly = 100 * calcPriceDelta(simulate(att, deal))[parties],
+  both = 100 * calcPriceDelta(simulate(both, deal))[parties])
 }
 \references{
 \insertAllCited{}

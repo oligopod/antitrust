@@ -37,24 +37,38 @@ It abstracts from differences in heat content, transport and contracts.
 \insertCite{gerking2000;textual}{antitrust} estimate utility demand for delivered Powder River
 Basin coal using 1983-98 data. They report an elasticity of -0.33 for
 purchases by existing customers and -2.23 when including the decision
-whether to buy from the basin. Use the latter as a sensitivity check.
+whether to buy from the basin. The attribute name \code{includingEntry}
+refers to utilities starting to buy basin coal. The mines are the
+same in both scenarios.
 Multiplying the sum of the printed semi-elasticities (-0.014 and -0.189)
 by the reported mean price (24.18) gives about -4.91, so this calculation
 does not reproduce the published -2.23. Both estimates cover a broader
 area and an earlier period than the mine data.
 
-The model normalizes the common delivered price
-to 100 and includes delivery in marginal cost. The example measures
-unilateral Cournot effects. The FTC case concerned coordination. The FTC \href{https://www.ftc.gov/sites/default/files/documents/cases/2005/06/050613ltrarchcoal.pdf}{closed its investigation} on June 13, 2005.
+The model sets the initial delivered price to 100 and includes delivery
+in marginal cost. With no capacity constraint binding initially, each
+firm's proportional margin equals its output share divided by the
+absolute demand elasticity. At -0.33, Peabody's implied margin is
+91 percent, leaving less than 9 of the 100 price units for marginal
+production and delivery costs. At -2.23 its margin is 13.5 percent.
+Assess whether these costs are plausible before using the predicted
+price increases of 2.73 and 0.23 percent, respectively.
+
+The example measures unilateral Cournot effects. The FTC case concerned coordination. The FTC \href{https://www.ftc.gov/sites/default/files/documents/cases/2005/06/050613ltrarchcoal.pdf}{closed its investigation} on June 13, 2005.
 }
 \examples{
-# Percentage change in the delivered price under each elasticity.
-vapply(attr(archCoal, "elasticities"), function(e) {
+# Compare the same ownership changes under two demand assumptions.
+coalEffects <- function(e) {
   result <- with(archCoal, antitrust::cournot(100, matrix(quantities),
     ownerPre = ownerPre, ownerPost = ownerPost, capacitiesPre = capacity,
     mktElast = e))
-  100 * unname(calcPriceDelta(result))
-}, numeric(1))
+  # Each owner's mines have the same proportional margin before the merger.
+  first <- !duplicated(archCoal$ownerPre)
+  data.frame(owner = archCoal$ownerPre[first],
+             marginPct = 100 * as.numeric(calcMargins(result, pre = TRUE))[first],
+             marketPriceChangePct = 100 * as.numeric(calcPriceDelta(result)))
+}
+lapply(attr(archCoal, "elasticities"), coalEffects)
 }
 \references{
 \insertAllCited{}

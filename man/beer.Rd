@@ -25,8 +25,9 @@ model-derived margins), as transcribed in the
 beer
 }
 \description{
-This hypothetical merger combines Budweiser (Bud) and Old Style in the
-US beer market. Miller already sells both regular and light beer. The
+This hypothetical merger combines Budweiser (Bud) and Old Style.
+The data come from Dominick's supermarkets in the Chicago area.
+Miller already sells both regular and light beer. The
 example asks how each brewer sets prices when customers who switch
 brands may still buy from the same brewer.
 }
@@ -44,6 +45,8 @@ fitted and supplied margins before interpreting the results. A single
 price coefficient may not fit all six margins.
 
 This hypothetical acquisition has no agency decision or decision date.
+The \href{https://oligopod.github.io/trade/articles/Reference.html}{trade tariff example}
+uses the same beer data to study a different policy.
 }
 \examples{
 fit <- with(beer, antitrust::calibrate("logit", "bertrand", prices = prices,

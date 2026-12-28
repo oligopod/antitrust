@@ -144,12 +144,14 @@
 #' common ownership, the merged firm would keep the customers who switched
 #' to AT&T.
 #'
-#' The example uses AT&T's margin to predict MCI's margin. Both rounded
-#' margins come from a Logit model, so this exercise checks internal
-#' consistency and provides no independent evidence about costs. With a
-#' market elasticity of -0.7, the published simulation predicts price
-#' increases of 4.86 percent for AT&T and 26.12 percent for MCI. Rounding
-#' can affect the calibration.
+#' Both calibrations use a market elasticity of -0.7 and margin data
+#' to estimate the outside share and price sensitivity.
+#' Using AT&T's margin alone predicts an MCI margin of 25.73 percent.
+#' Fitting both rounded margins brings MCI's predicted price increase
+#' from 26.19 to 26.11 percent, close to the published 26.12 percent.
+#' The two input margins themselves come from a Logit model, so the
+#' comparison checks internal consistency and provides no independent
+#' evidence about costs.
 #'
 #' This hypothetical merger has no agency decision or decision date.
 #'
@@ -162,11 +164,21 @@
 #' @seealso \code{\link{calibrate}}
 #' @examples
 #' d <- longDistance
-#' fit <- with(d, antitrust::calibrate("logit", "bertrand", variant = "alm",
-#'   prices = prices, shares = shares, ownerPre = ownerPre, labels = product,
-#'   margins = ifelse(product == "ATT", margins, NA_real_), mktElast = -0.7))
-#' cbind(reference = d$margins, fitted = calcMargins(fit))
-#' 100 * calcPriceDelta(simulate(fit, counterfactual(ownership = d$ownerPost)))
+#' fitCalls <- function(m) {
+#'   antitrust::calibrate("logit", "bertrand", variant = "alm", prices = d$prices,
+#'     shares = d$shares, ownerPre = d$ownerPre, labels = d$product,
+#'     margins = m, mktElast = -0.7)
+#' }
+#' att <- fitCalls(ifelse(d$product == "ATT", d$margins, NA_real_))
+#' both <- fitCalls(d$margins)
+#' cbind(reference = d$margins, attOnly = calcMargins(att), both = calcMargins(both))
+#'
+#' # Percentage price increases for the two parties in the published simulation.
+#' deal <- counterfactual(ownership = d$ownerPost)
+#' parties <- match(c("ATT", "MCI"), d$product)
+#' data.frame(carrier = d$product[parties], published = c(4.86, 26.12),
+#'   attOnly = 100 * calcPriceDelta(simulate(att, deal))[parties],
+#'   both = 100 * calcPriceDelta(simulate(both, deal))[parties])
 "longDistance"
 
 #' Bunge and Viterra canola crushing
@@ -300,7 +312,18 @@
 #' with the sum of the insurers' separate expected profits. The common
 #' scale factor cancels in the percentage change. The predicted gain is
 #' about 13 percent under flat Logit and 46 percent under nested Logit.
-#' The example plugs the paper's fitted \code{theta} into its formula.
+#' These percentages measure profit gains relative to premerger profit.
+#' In this auction model employers lose the same dollar amount that the
+#' insurers gain. Measuring a percentage fee increase would require the
+#' employers' original fees.
+#'
+#' The example uses the paper's fitted \code{theta}. Under the runner-up
+#' assumption, flat Logit matches the 18 percent figure for Cigna replacing
+#' Anthem. Nested Logit matches the 61 percent figure for Anthem replacing
+#' Cigna but implies 38 percent in the reverse direction. The
+#' \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/anthem.md}{independent check}
+#' explains why one nest parameter cannot match both and examines the
+#' direction of the conditioning event in footnote 5.
 #' The package's \code{auction2nd.logit.nests()} constructor calibrates the
 #' parameters from moments and treats \code{parmsStart} as optimizer
 #' starting values. With only the Anthem and Cigna nest containing more than
@@ -329,7 +352,17 @@
 #'   after <- -log1p(-total)
 #'   100 * (after / sum(before) - 1)
 #' }
-#' c(flat = profitGain(1), nested = profitGain(attr(anthemCigna, "theta")))
+#' theta <- attr(anthemCigna, "theta")
+#' c(flat = profitGain(1), nested = profitGain(theta))
+#'
+#' # Remove each winner in turn. Divide the other insurer's gain by the lost share.
+#' replacement <- function(theta) {
+#'   remaining <- total * (1 - s / total)^theta
+#'   newShare <- remaining / (remaining + 1 - total)
+#'   (newShare - rev(s)) / s
+#' }
+#' 100 * cbind(reported = attr(anthemCigna, "winAfterLoss"),
+#'             flat = replacement(1), nested = replacement(theta))
 "anthemCigna"
 
 #' H&R Block and TaxACT in digital tax preparation
@@ -420,7 +453,10 @@
 #' carrier in proportion to passenger shares. The denominator includes
 #' passengers on other airlines. Quarterly fares for each airport pair
 #' approximate fares in the trial markets and may include connecting
-#' flights. The inferred margins depend on these assumptions.
+#' flights. Transferring the Orlando margin fractions predicts 35.19 percent
+#' for Spirit in Las Vegas, 6.59 percentage points above the reported screen.
+#' The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/jetblue.md}{independent check}
+#' varies the share period and the choice of dollar or proportional margins.
 #'
 #' A federal court blocked the acquisition on January 16, 2024. On March 4,
 #' 2024, JetBlue announced that the airlines had called off the deal.

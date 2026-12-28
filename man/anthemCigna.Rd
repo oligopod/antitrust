@@ -32,7 +32,18 @@ paper's surplus formula to compare the merged firm's expected profit
 with the sum of the insurers' separate expected profits. The common
 scale factor cancels in the percentage change. The predicted gain is
 about 13 percent under flat Logit and 46 percent under nested Logit.
-The example plugs the paper's fitted \code{theta} into its formula.
+These percentages measure profit gains relative to premerger profit.
+In this auction model employers lose the same dollar amount that the
+insurers gain. Measuring a percentage fee increase would require the
+employers' original fees.
+
+The example uses the paper's fitted \code{theta}. Under the runner-up
+assumption, flat Logit matches the 18 percent figure for Cigna replacing
+Anthem. Nested Logit matches the 61 percent figure for Anthem replacing
+Cigna but implies 38 percent in the reverse direction. The
+\href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/anthem.md}{independent check}
+explains why one nest parameter cannot match both and examines the
+direction of the conditioning event in footnote 5.
 The package's \code{auction2nd.logit.nests()} constructor calibrates the
 parameters from moments and treats \code{parmsStart} as optimizer
 starting values. With only the Anthem and Cigna nest containing more than
@@ -52,7 +63,17 @@ profitGain <- function(theta) {
   after <- -log1p(-total)
   100 * (after / sum(before) - 1)
 }
-c(flat = profitGain(1), nested = profitGain(attr(anthemCigna, "theta")))
+theta <- attr(anthemCigna, "theta")
+c(flat = profitGain(1), nested = profitGain(theta))
+
+# Remove each winner in turn. Divide the other insurer's gain by the lost share.
+replacement <- function(theta) {
+  remaining <- total * (1 - s / total)^theta
+  newShare <- remaining / (remaining + 1 - total)
+  (newShare - rev(s)) / s
+}
+100 * cbind(reported = attr(anthemCigna, "winAfterLoss"),
+            flat = replacement(1), nested = replacement(theta))
 }
 \references{
 \insertAllCited{}

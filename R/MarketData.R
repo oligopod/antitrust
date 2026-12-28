@@ -1,7 +1,8 @@
 #' Beer prices and multiproduct ownership
 #'
-#' This hypothetical merger combines Budweiser (Bud) and Old Style in the
-#' US beer market. Miller already sells both regular and light beer. The
+#' This hypothetical merger combines Budweiser (Bud) and Old Style.
+#' The data come from Dominick's supermarkets in the Chicago area.
+#' Miller already sells both regular and light beer. The
 #' example asks how each brewer sets prices when customers who switch
 #' brands may still buy from the same brewer.
 #'
@@ -18,6 +19,8 @@
 #' price coefficient may not fit all six margins.
 #'
 #' This hypothetical acquisition has no agency decision or decision date.
+#' The \href{https://oligopod.github.io/trade/articles/Reference.html}{trade tariff example}
+#' uses the same beer data to study a different policy.
 #'
 #' @format A data frame with 6 rows and 7 columns.
 #' \describe{
@@ -53,8 +56,9 @@
 #' Bazaarvoice's cost is available. The second-score Logit model uses win
 #' frequencies and Bazaarvoice's dollar margin conditional on winning to
 #' infer the other bidders' margins. Bidder 2 also sets the utility
-#' normalization. For Nash bargaining, use \code{(prices - costs) / prices}
-#' and supply the buyer's bargaining power separately.
+#' normalization. Use dollar margins for \code{auction2nd} and proportional
+#' margins, \code{(prices - costs) / prices}, for \code{bertrand} and Nash
+#' bargaining. For bargaining, supply the buyer's bargaining power separately.
 #'
 #' The model raises a warning because bidder 1's fitted margin exceeds its
 #' payment, implying a negative marginal cost. Check that implication
@@ -64,7 +68,16 @@
 #'
 #' The second example uses the rounded values reported by Panhans and
 #' Taragin. Their Bertrand specification combines the two other options and
-#' uses a 34 percent margin for Bazaarvoice.
+#' uses a 34 percent margin for Bazaarvoice. It reports percentage price
+#' changes, while the auction reports dollars conditional on winning.
+#' Both calibrations imply a negative cost for one alternative. Treat
+#' their predictions as illustrations unless those costs can be justified.
+#'
+#' In the Bertrand example the solver may report \code{termcd = 2}. The
+#' price updates became small before the solver met its residual tolerance.
+#' The final check compares each fitted dollar markup with the markup
+#' implied by its owner's total share under Logit pricing. A gap below
+#' one cent supports numerical accuracy even if a cost is implausible.
 #'
 #' In the Bazaarvoice case, a federal court found the completed acquisition
 #' unlawful on January 8, 2014. Its December 2, 2014 final judgment required
@@ -100,7 +113,18 @@
 #' b <- antitrust::calibrate("logit", "bertrand", prices = p, shares = c(.40, .28, .32),
 #'   margins = c(.34, NA, NA), ownerPre = 1:3,
 #'   labels = c("Bazaarvoice", "PowerReviews", "Self/Other"))
-#' 100 * calcPriceDelta(simulate(b, counterfactual(ownership = c(1, 1, 3))))
+#' owner <- c(1, 1, 3)
+#' merged <- simulate(b, counterfactual(ownership = owner))
+#' change <- calcPriceDelta(merged)
+#' cost <- calcMC(merged, pre = FALSE)
+#' cbind(cost, priceChangePct = 100 * change)
+#'
+#' # Dollar discrepancies in the postmerger Bertrand pricing equations.
+#' postShare <- calcShares(merged, pre = FALSE)
+#' ownerShare <- stats::ave(postShare, owner, FUN = sum)
+#' markup <- p * (1 + change) - cost
+#' implied <- -1 / (coef(b)$alpha * (1 - ownerShare))
+#' max(abs(markup - implied))
 "procurement"
 
 #' Philadelphia National Bank deposit market
@@ -125,6 +149,10 @@
 #' The \dQuote{Deposit rates in the Philadelphia National Bank example}
 #' section of \code{vignette("Models", package = "antitrust")} compares
 #' these results with a BLP specification with supplied rate coefficients.
+#' The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
+#' varies the outside share and the appeal of the consolidated bank.
+#' The antitrustBayes guide uses an illustrative outside share of 1.5 percent
+#' and supplies the rate coefficient, so its forecasts use different assumptions.
 #'
 #' The Supreme Court ruled against the proposed merger on June 17, 1963. The
 #' district court entered final judgment on July 16, 1963. The parties had

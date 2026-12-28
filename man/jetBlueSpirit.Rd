@@ -42,7 +42,10 @@ The calculation assumes that all passengers who switch choose another
 carrier in proportion to passenger shares. The denominator includes
 passengers on other airlines. Quarterly fares for each airport pair
 approximate fares in the trial markets and may include connecting
-flights. The inferred margins depend on these assumptions.
+flights. Transferring the Orlando margin fractions predicts 35.19 percent
+for Spirit in Las Vegas, 6.59 percentage points above the reported screen.
+The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/jetblue.md}{independent check}
+varies the share period and the choice of dollar or proportional margins.
 
 A federal court blocked the acquisition on January 16, 2024. On March 4,
 2024, JetBlue announced that the airlines had called off the deal.
