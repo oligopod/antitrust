@@ -9,7 +9,9 @@ An eight-row data frame. \code{product} identifies each option. \code{ownerPre} 
 \code{shares} are the 1999 shares reported by Evanston Northwestern.
 The \code{priceEffects} attribute contains fractional price effects for all
 patients relative to Chicago PMSA hospitals under six case-mix adjustments.
-LOS denotes an additional adjustment for length of stay.
+The table label \code{APDRGSOI} refers to All Patient Refined
+Diagnosis Related Groups and severity of illness. DRG denotes a
+diagnosis-related group. LOS adds an adjustment for length of stay.
 }
 \source{
 FTC (2005), Evanston Northwestern Healthcare, Docket 9315, Initial Decision, finding 325.
@@ -26,7 +28,8 @@ estimates how negotiated rates changed after the acquisition.
 }
 \details{
 The shares cover one proposed geographic market, the hospital system's
-combined core service area. Grouping downtown teaching hospitals and
+combined core service area. The \code{Evanston} row includes Evanston
+and Glenbrook hospitals. Grouping downtown teaching hospitals and
 other hospitals into categories affects the level of the concentration
 index.
 
@@ -39,7 +42,9 @@ April 24, 2008 required separate negotiating teams for the hospitals.
 \href{https://www.ftc.gov/legal-library/browse/cases-proceedings/0110234-evanston-northwestern-healthcare-corporation-enh-medical-group-inc}{FTC case}.
 }
 \examples{
-with(evanston, HHI(shares, ownerPost) - HHI(shares, ownerPre))
+before <- with(evanston, HHI(shares, ownerPre))
+after <- with(evanston, HHI(shares, ownerPost))
+c(before = before, after = after, change = after - before)
 100 * attr(evanston, "priceEffects")
 }
 \references{

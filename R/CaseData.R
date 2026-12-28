@@ -10,11 +10,18 @@
 #' each share by its price before normalizing. To follow the text instead,
 #' use the reported shares directly as expenditure shares.
 #'
-#' The model treats store brands as one competitor and assumes a market
-#' elasticity of -1. The paper's ordinary least squares estimates of demand
-#' provide benchmarks for the elasticities. Compare the predicted log price
-#' changes relative to store brands with the paper's
-#' difference-in-differences estimates.
+#' The example fits a proportionally calibrated Almost Ideal Demand
+#' System (PCAIDS) using one brand's estimated own-price elasticity at a
+#' time. Both fits assume a market elasticity of -1 and treat store brands
+#' as one competitor. The first column gives the paper's retrospective
+#' difference-in-differences estimates. The other two give the example's
+#' predictions. All three measure log price changes relative to store
+#' brands, multiplied by 100.
+#'
+#' Using Pennzoil's elasticity (-1.81) predicts a 15.3 log point increase
+#' for Quaker State. Using Quaker State's own elasticity (-3.44) lowers
+#' that prediction to 8.6, closer to the retrospective estimate of 7.65.
+#' Changing this one input changes substitution across all brands.
 #'
 #' The transaction closed on December 30, 1998. The cited filing gives the
 #' closing date. No separate public FTC or DOJ decision was identified.
@@ -33,14 +40,18 @@
 #' @seealso \code{\link{calibrate}}, \code{\link{pcaids}}
 #' @examples
 #' d <- motorOil
-#' i <- match("Pennzoil", d$product)
 #' w <- with(d, prices * shares)
-#' fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
-#'   shares = w / sum(w), ownerPre = ownerPre, labels = product,
-#'   knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
-#' result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-#' change <- log1p(calcPriceDelta(result))
-#' 100 * cbind(estimate = d$effect, predicted = change - change[d$product == "Private"])
+#' relativeChange <- function(brand) {
+#'   i <- match(brand, d$product)
+#'   fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
+#'     shares = w / sum(w), ownerPre = ownerPre, labels = product,
+#'     knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
+#'   result <- simulate(fit, counterfactual(ownership = d$ownerPost))
+#'   change <- log1p(calcPriceDelta(result))
+#'   100 * (change - change[d$product == "Private"])
+#' }
+#' cbind(estimate = 100 * d$effect, usePennzoil = relativeChange("Pennzoil"),
+#'       useQuaker = relativeChange("Quaker"))
 "motorOil"
 
 #' Log Cabin and Mrs. Butterworth merger
@@ -55,11 +66,23 @@
 #' each share by its price before normalizing. To follow the text instead,
 #' use the reported shares directly as expenditure shares.
 #'
-#' The model treats store brands as one competitor and assumes a market
-#' elasticity of -1. The paper's ordinary least squares estimates of demand
-#' provide benchmarks for the elasticities. Compare the predicted log price
-#' changes relative to store brands with the paper's
-#' difference-in-differences estimates.
+#' The example fits a proportionally calibrated Almost Ideal Demand
+#' System (PCAIDS) using one brand's estimated own-price elasticity at a
+#' time. Both fits assume a market elasticity of -1 and treat store brands
+#' as one competitor. The first column gives the paper's retrospective
+#' difference-in-differences estimates. The other two give the example's
+#' predictions. All three measure log price changes relative to store
+#' brands, multiplied by 100.
+#'
+#' With Log Cabin's elasticity, the model predicts increases of 11.7 log
+#' points for Log Cabin and 12.6 for Mrs. Butterworth. The retrospective
+#' estimates are 1.4 and -2.1. Switching to Mrs. Butterworth's elasticity
+#' reduces both predictions but leaves a large gap. The comparison alone
+#' cannot tell us whether the model misstates substitution or misses
+#' other changes, such as cost savings.
+#'
+#' The label \code{MrsButterworth} groups both brands under Aurora
+#' Foods after the acquisition.
 #'
 #' Aurora acquired the business in July 1997. The cited filing gives the
 #' acquisition month. No separate public FTC or DOJ decision was identified.
@@ -78,14 +101,18 @@
 #' @seealso \code{\link{calibrate}}, \code{\link{pcaids}}
 #' @examples
 #' d <- pancakeSyrup
-#' i <- match("LogCabin", d$product)
 #' w <- with(d, prices * shares)
-#' fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
-#'   shares = w / sum(w), ownerPre = ownerPre, labels = product,
-#'   knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
-#' result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-#' change <- log1p(calcPriceDelta(result))
-#' 100 * cbind(estimate = d$effect, predicted = change - change[d$product == "Private"])
+#' relativeChange <- function(brand) {
+#'   i <- match(brand, d$product)
+#'   fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
+#'     shares = w / sum(w), ownerPre = ownerPre, labels = product,
+#'     knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
+#'   result <- simulate(fit, counterfactual(ownership = d$ownerPost))
+#'   change <- log1p(calcPriceDelta(result))
+#'   100 * (change - change[d$product == "Private"])
+#' }
+#' cbind(estimate = 100 * d$effect, useLogCabin = relativeChange("LogCabin"),
+#'       useMrsButterworth = relativeChange("MrsButterworth"))
 "pancakeSyrup"
 
 #' T-Mobile, Sprint and DISH entry
@@ -95,16 +122,23 @@
 #' network operator. How much the merger affects prices depends on whether
 #' DISH would have entered the market anyway.
 #'
-#' The example uses T-Mobile's accounting margin and a market elasticity of
-#' -0.3 to infer the Logit price coefficient and the share of consumers who
-#' choose the outside option. It models DISH as an entrant with Sprint's
-#' mean utility and marginal cost.
+#' The \code{alm} variant starts with shares among the four carriers.
+#' T-Mobile's accounting margin and a market elasticity of -0.3 suffice
+#' to infer the Logit price coefficient and the share choosing the
+#' outside option. The model uses the same price coefficient for every
+#' carrier, so the other three margins provide a check on the fit.
+#' For Verizon it implies a 39.2 percent margin, well below the 60.5
+#' percent accounting proxy.
 #'
+#' DISH enters with Sprint's mean utility and marginal cost.
 #' Both comparisons use the same postmerger prices. In the first
 #' (\code{induced}), DISH enters only if the merger occurs. In the second
 #' (\code{present}), DISH enters with or without the merger. The example
 #' assumes no cost savings or divestitures and leaves the probability of
-#' entry unspecified.
+#' entry unspecified. In the 2021 paper, T-Mobile and Sprint prices rise
+#' 3.1 and 4.4 percent with induced entry and 4.0 and 5.2 percent with
+#' DISH already present. The authors' separate analysis of entry
+#' incentives rules out induced entry under their calibration.
 #'
 #' On April 1, 2020, a federal court entered the DOJ settlement requiring
 #' divestitures to DISH.
@@ -127,13 +161,15 @@
 #' fit <- with(d, antitrust::calibrate("logit", "bertrand", variant = "alm",
 #'   prices = prices, shares = shares, ownerPre = ownerPre, labels = product,
 #'   margins = ifelse(product == "TMobile", margins, NA_real_), mktElast = -0.3))
-#' cbind(proxy = d$margins, fitted = calcMargins(fit))
+#' # Accounting and implied margins as percentages of price.
+#' 100 * cbind(proxy = d$margins, fitted = calcMargins(fit))
 #' dish <- entrant("DISH", meanval = coef(fit)$meanval[k], cost = calcMC(fit)[k])
 #' entry <- simulate(fit, counterfactual(entry = dish))
 #' both <- simulate(fit, counterfactual(ownership = c(Sprint = "TMobile"), entry = dish))
-#' after <- calcPrices(both, FALSE)[c(j, k)]
+#' # Percentage price increases relative to each no-merger scenario.
+#' after <- calcPrices(both, pre = FALSE)[c(j, k)]
 #' 100 * cbind(induced = after / d$prices[c(j, k)] - 1,
-#'   present = after / calcPrices(entry, FALSE)[c(j, k)] - 1)
+#'   present = after / calcPrices(entry, pre = FALSE)[c(j, k)] - 1)
 "mobileWireless"
 
 #' AT&T and MCI long-distance services
@@ -192,8 +228,10 @@
 #' margin of 80 dollars per tonne and the linear inverse demand intercept
 #' of 300 imply a market elasticity of -80/220. The study compares 2023
 #' capacity with planned capacity for 2025 and reports postmerger margins
-#' of 83.44 and 88.07 dollars per tonne. The expansion scenario uses
-#' planned capacity. Actual output in 2025 may differ.
+#' of 83.44 and 88.07 dollars per tonne. Both Viterra and Louis Dreyfus
+#' expand in the 2025 scenario. Actual output may differ.
+#' The example assumes each firm's marginal cost rises linearly from
+#' zero with its own output.
 #'
 #' Canada approved the acquisition subject to conditions on January 9, 2025
 #' (Order in Council P.C. 2025-0002). Transport Canada announced the decision
@@ -207,6 +245,9 @@
 #' baseline crush margin and \code{demandIntercept} is the assumed choke
 #' price, both in Canadian dollars per tonne and constant within a scenario.
 #' @source \insertCite{gray2024;textual}{antitrust}, Sections 3.3--3.4 and Tables 7--8.
+#' The preliminary assessment acknowledges research support from the
+#' Agricultural Producers Association of Saskatchewan, Alberta Grains and
+#' the Saskatchewan barley and wheat development commissions.
 #' \url{https://apas.ca/pub/2024/Documents/2024/preliminary-assessment-bv-merger---usask---final-report-for-release.pdf}
 #' @references \insertAllCited{}
 #' @seealso \code{\link{cournot}}
@@ -236,25 +277,35 @@
 #' dollar markup of 10. The trial simulation also used state shares and
 #' confidential margins, which would be needed to reproduce its estimates.
 #'
+#' Here \code{normIndex} sets United's mean value to zero. Its markup
+#' conditional on winning sets the dollar scale. In the narrower market,
+#' doubling that markup raises the predicted increase in United's winning
+#' payment from 1.83 to 3.67 dollars. Doubling the common starting payment
+#' alone leaves the dollar change unchanged.
+#'
 #' A federal court declined to block the acquisition on September 23, 2022. The
 #' Third Circuit affirmed on July 13, 2023.
 #' \href{https://www.justice.gov/atr/case/us-v-united-states-sugars-co-et-al}{DOJ case},
 #' \href{https://www2.ca3.uscourts.gov/opinarch/222806p.pdf}{Appeals opinion}.
 #'
 #' @format A twelve-row data frame. \code{product} identifies each option. \code{ownerPre} and \code{ownerPost} identify its owners.
-#' \code{narrow} and \code{broad} give the reported 2021 shares by hundredweight.
+#' \code{narrow} gives 2021 shares by hundredweight in Georgia Plus
+#' (AL, FL, GA, NC, SC, TN). \code{broad} covers the Southeast, adding
+#' DC, DE, KY, MD, MS, VA and WV.
 #' @source Dov Rothman (2022), United States v. United States Sugar Corporation,
-#' trial exhibit, Tables 10 and 14. For the auction model see \insertCite{miller2014;textual}{antitrust}.
+#' trial exhibit, slide 7 (map) and slide 12 (Rothman Reply Report,
+#' Tables 3 and 14). See also the district court's findings of fact,
+#' paragraph 91. For the auction model see \insertCite{miller2014;textual}{antitrust}.
 #' \url{https://www.justice.gov/atr/media/1259126/dl}
 #' @references \insertAllCited{}
 #' @seealso \code{\link{procurement}}
 #' @examples
-#' payment_changes <- function(shipments) {
+#' payment_changes <- function(shipments, markup = 10, payment = 100) {
 #'   d <- refinedSugar[shipments > 0, ]
 #'   shares <- shipments[shipments > 0]
 #'   fit <- with(d, antitrust::calibrate("logit", "auction2nd",
-#'     shares = shares / sum(shares), prices = rep(100, nrow(d)),
-#'     margins = ifelse(product == "United", 10, NA_real_),
+#'     shares = shares / sum(shares), prices = rep(payment, nrow(d)),
+#'     margins = ifelse(product == "United", markup, NA_real_),
 #'     ownerPre = ownerPre, labels = product, normIndex = match("United", product)))
 #'   merger <- simulate(fit, counterfactual(ownership = d$ownerPost))
 #'   calcPriceDelta(merger, levels = TRUE)[match(c("United", "Imperial"), d$product)]
@@ -263,6 +314,10 @@
 #' data.frame(supplier = c("United", "Imperial"),
 #'            narrow = payment_changes(refinedSugar$narrow),
 #'            broad = payment_changes(refinedSugar$broad), row.names = NULL)
+#' # Change one dollar assumption at a time in the narrower market.
+#' cbind(base = payment_changes(refinedSugar$narrow),
+#'       doubleMarkup = payment_changes(refinedSugar$narrow, markup = 20),
+#'       doublePayment = payment_changes(refinedSugar$narrow, payment = 200))
 "refinedSugar"
 
 #' Post and TreeHouse private-label cereal concentration bounds
@@ -409,7 +464,8 @@
 #' estimates how negotiated rates changed after the acquisition.
 #'
 #' The shares cover one proposed geographic market, the hospital system's
-#' combined core service area. Grouping downtown teaching hospitals and
+#' combined core service area. The \code{Evanston} row includes Evanston
+#' and Glenbrook hospitals. Grouping downtown teaching hospitals and
 #' other hospitals into categories affects the level of the concentration
 #' index.
 #'
@@ -425,13 +481,17 @@
 #' \code{shares} are the 1999 shares reported by Evanston Northwestern.
 #' The \code{priceEffects} attribute contains fractional price effects for all
 #' patients relative to Chicago PMSA hospitals under six case-mix adjustments.
-#' LOS denotes an additional adjustment for length of stay.
+#' The table label \code{APDRGSOI} refers to All Patient Refined
+#' Diagnosis Related Groups and severity of illness. DRG denotes a
+#' diagnosis-related group. LOS adds an adjustment for length of stay.
 #' @source FTC (2005), Evanston Northwestern Healthcare, Docket 9315, Initial Decision, finding 325.
 #' The estimates come from \insertCite{haas2009;textual}{antitrust}, Table 4, first row. For the published study see \insertCite{haas2011;textual}{antitrust}.
 #' @references \insertAllCited{}
 #' @seealso \code{\link{HHI}}
 #' @examples
-#' with(evanston, HHI(shares, ownerPost) - HHI(shares, ownerPre))
+#' before <- with(evanston, HHI(shares, ownerPre))
+#' after <- with(evanston, HHI(shares, ownerPost))
+#' c(before = before, after = after, change = after - before)
 #' 100 * attr(evanston, "priceEffects")
 "evanston"
 
@@ -560,9 +620,16 @@
 #' the original JLI owners retain 0.65 of JLI's profits and no interest in
 #' Altria's profits.
 #'
-#' The example reports compensating variation per potential buyer in
-#' normalized units. Reproducing the expert's annual dollar loss would also
-#' require actual prices and market size.
+#' Each row of \code{stake} identifies the firm setting a price. Each
+#' column identifies the product whose profit enters that decision.
+#' Only Altria puts weight on the other firm's profit.
+#'
+#' Positive compensating variation means consumers lose. One unit is
+#' the common initial product price. Per potential buyer, the stake
+#' alone costs about 0.0076 units and exit alone costs about 0.0372.
+#' Both scenarios start from the same baseline, so adding the losses
+#' would not measure their joint effect. Reproducing the expert's annual
+#' dollar loss would also require actual prices and market size.
 #'
 #' On June 30, 2023, after Altria relinquished its stake, the FTC vacated the
 #' administrative law judge's initial decision and dismissed the complaint.
@@ -590,9 +657,9 @@
 #'   ownerPre = firms, labels = firms, priceOutside = 0,
 #'   parameters = list(alpha = -4, meanval = log(inside / 0.2) + 4))
 #' stake <- diag(length(firms))
-#' jli <- match("JLI", firms)
-#' stake[match("Altria", firms), jli] <- 0.35
-#' stake[jli, jli] <- 0.65
+#' dimnames(stake) <- list(firms, firms)
+#' stake["Altria", "JLI"] <- 0.35
+#' stake["JLI", "JLI"] <- 0.65
 #' minority <- simulate(fit, counterfactual(ownership = stake))
 #' withdrawal <- simulate(fit, counterfactual(exit = "Altria"))
 #' c(stakeOnly = CV(minority), exitOnly = CV(withdrawal))

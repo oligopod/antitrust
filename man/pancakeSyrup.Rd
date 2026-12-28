@@ -32,11 +32,23 @@ them as revenue shares. The example follows the table and multiplies
 each share by its price before normalizing. To follow the text instead,
 use the reported shares directly as expenditure shares.
 
-The model treats store brands as one competitor and assumes a market
-elasticity of -1. The paper's ordinary least squares estimates of demand
-provide benchmarks for the elasticities. Compare the predicted log price
-changes relative to store brands with the paper's
-difference-in-differences estimates.
+The example fits a proportionally calibrated Almost Ideal Demand
+System (PCAIDS) using one brand's estimated own-price elasticity at a
+time. Both fits assume a market elasticity of -1 and treat store brands
+as one competitor. The first column gives the paper's retrospective
+difference-in-differences estimates. The other two give the example's
+predictions. All three measure log price changes relative to store
+brands, multiplied by 100.
+
+With Log Cabin's elasticity, the model predicts increases of 11.7 log
+points for Log Cabin and 12.6 for Mrs. Butterworth. The retrospective
+estimates are 1.4 and -2.1. Switching to Mrs. Butterworth's elasticity
+reduces both predictions but leaves a large gap. The comparison alone
+cannot tell us whether the model misstates substitution or misses
+other changes, such as cost savings.
+
+The label \code{MrsButterworth} groups both brands under Aurora
+Foods after the acquisition.
 
 Aurora acquired the business in July 1997. The cited filing gives the
 acquisition month. No separate public FTC or DOJ decision was identified.
@@ -44,14 +56,18 @@ acquisition month. No separate public FTC or DOJ decision was identified.
 }
 \examples{
 d <- pancakeSyrup
-i <- match("LogCabin", d$product)
 w <- with(d, prices * shares)
-fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
-  shares = w / sum(w), ownerPre = ownerPre, labels = product,
-  knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
-result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-change <- log1p(calcPriceDelta(result))
-100 * cbind(estimate = d$effect, predicted = change - change[d$product == "Private"])
+relativeChange <- function(brand) {
+  i <- match(brand, d$product)
+  fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
+    shares = w / sum(w), ownerPre = ownerPre, labels = product,
+    knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
+  result <- simulate(fit, counterfactual(ownership = d$ownerPost))
+  change <- log1p(calcPriceDelta(result))
+  100 * (change - change[d$product == "Private"])
+}
+cbind(estimate = 100 * d$effect, useLogCabin = relativeChange("LogCabin"),
+      useMrsButterworth = relativeChange("MrsButterworth"))
 }
 \references{
 \insertAllCited{}

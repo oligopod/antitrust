@@ -32,11 +32,18 @@ them as revenue shares. The example follows the table and multiplies
 each share by its price before normalizing. To follow the text instead,
 use the reported shares directly as expenditure shares.
 
-The model treats store brands as one competitor and assumes a market
-elasticity of -1. The paper's ordinary least squares estimates of demand
-provide benchmarks for the elasticities. Compare the predicted log price
-changes relative to store brands with the paper's
-difference-in-differences estimates.
+The example fits a proportionally calibrated Almost Ideal Demand
+System (PCAIDS) using one brand's estimated own-price elasticity at a
+time. Both fits assume a market elasticity of -1 and treat store brands
+as one competitor. The first column gives the paper's retrospective
+difference-in-differences estimates. The other two give the example's
+predictions. All three measure log price changes relative to store
+brands, multiplied by 100.
+
+Using Pennzoil's elasticity (-1.81) predicts a 15.3 log point increase
+for Quaker State. Using Quaker State's own elasticity (-3.44) lowers
+that prediction to 8.6, closer to the retrospective estimate of 7.65.
+Changing this one input changes substitution across all brands.
 
 The transaction closed on December 30, 1998. The cited filing gives the
 closing date. No separate public FTC or DOJ decision was identified.
@@ -44,14 +51,18 @@ closing date. No separate public FTC or DOJ decision was identified.
 }
 \examples{
 d <- motorOil
-i <- match("Pennzoil", d$product)
 w <- with(d, prices * shares)
-fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
-  shares = w / sum(w), ownerPre = ownerPre, labels = product,
-  knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
-result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-change <- log1p(calcPriceDelta(result))
-100 * cbind(estimate = d$effect, predicted = change - change[d$product == "Private"])
+relativeChange <- function(brand) {
+  i <- match(brand, d$product)
+  fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
+    shares = w / sum(w), ownerPre = ownerPre, labels = product,
+    knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
+  result <- simulate(fit, counterfactual(ownership = d$ownerPost))
+  change <- log1p(calcPriceDelta(result))
+  100 * (change - change[d$product == "Private"])
+}
+cbind(estimate = 100 * d$effect, usePennzoil = relativeChange("Pennzoil"),
+      useQuaker = relativeChange("Quaker"))
 }
 \references{
 \insertAllCited{}

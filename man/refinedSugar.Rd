@@ -6,11 +6,15 @@
 \title{United and Imperial refined sugar shipments}
 \format{
 A twelve-row data frame. \code{product} identifies each option. \code{ownerPre} and \code{ownerPost} identify its owners.
-\code{narrow} and \code{broad} give the reported 2021 shares by hundredweight.
+\code{narrow} gives 2021 shares by hundredweight in Georgia Plus
+(AL, FL, GA, NC, SC, TN). \code{broad} covers the Southeast, adding
+DC, DE, KY, MD, MS, VA and WV.
 }
 \source{
 Dov Rothman (2022), United States v. United States Sugar Corporation,
-trial exhibit, Tables 10 and 14. For the auction model see \insertCite{miller2014;textual}{antitrust}.
+trial exhibit, slide 7 (map) and slide 12 (Rothman Reply Report,
+Tables 3 and 14). See also the district court's findings of fact,
+paragraph 91. For the auction model see \insertCite{miller2014;textual}{antitrust}.
 \url{https://www.justice.gov/atr/media/1259126/dl}
 }
 \usage{
@@ -31,18 +35,24 @@ every supplier a payment of 100 dollars and gives United a conditional
 dollar markup of 10. The trial simulation also used state shares and
 confidential margins, which would be needed to reproduce its estimates.
 
+Here \code{normIndex} sets United's mean value to zero. Its markup
+conditional on winning sets the dollar scale. In the narrower market,
+doubling that markup raises the predicted increase in United's winning
+payment from 1.83 to 3.67 dollars. Doubling the common starting payment
+alone leaves the dollar change unchanged.
+
 A federal court declined to block the acquisition on September 23, 2022. The
 Third Circuit affirmed on July 13, 2023.
 \href{https://www.justice.gov/atr/case/us-v-united-states-sugars-co-et-al}{DOJ case},
 \href{https://www2.ca3.uscourts.gov/opinarch/222806p.pdf}{Appeals opinion}.
 }
 \examples{
-payment_changes <- function(shipments) {
+payment_changes <- function(shipments, markup = 10, payment = 100) {
   d <- refinedSugar[shipments > 0, ]
   shares <- shipments[shipments > 0]
   fit <- with(d, antitrust::calibrate("logit", "auction2nd",
-    shares = shares / sum(shares), prices = rep(100, nrow(d)),
-    margins = ifelse(product == "United", 10, NA_real_),
+    shares = shares / sum(shares), prices = rep(payment, nrow(d)),
+    margins = ifelse(product == "United", markup, NA_real_),
     ownerPre = ownerPre, labels = product, normIndex = match("United", product)))
   merger <- simulate(fit, counterfactual(ownership = d$ownerPost))
   calcPriceDelta(merger, levels = TRUE)[match(c("United", "Imperial"), d$product)]
@@ -51,6 +61,10 @@ payment_changes <- function(shipments) {
 data.frame(supplier = c("United", "Imperial"),
            narrow = payment_changes(refinedSugar$narrow),
            broad = payment_changes(refinedSugar$broad), row.names = NULL)
+# Change one dollar assumption at a time in the narrower market.
+cbind(base = payment_changes(refinedSugar$narrow),
+      doubleMarkup = payment_changes(refinedSugar$narrow, markup = 20),
+      doublePayment = payment_changes(refinedSugar$narrow, payment = 200))
 }
 \references{
 \insertAllCited{}

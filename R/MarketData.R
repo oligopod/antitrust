@@ -52,8 +52,12 @@
 #' example asks how much more a retailer might pay for a contract after the
 #' two platforms come under common ownership.
 #'
-#' Bidders 2 and 3 represent Bazaarvoice and PowerReviews. Only
-#' Bazaarvoice's cost is available. The second-score Logit model uses win
+#' Bidders 2 and 3 represent Bazaarvoice and PowerReviews. The shares
+#' identify bidder 4 with other vendors (3 percent) and bidder 1 with an
+#' in-house build. Miller's rounded shares sum to 99 percent. The example
+#' uses the residual 29 percent for an in-house build, compared with 28
+#' percent in the article. Only Bazaarvoice's cost proxy is available.
+#' The second-score Logit model uses win
 #' frequencies and Bazaarvoice's dollar margin conditional on winning to
 #' infer the other bidders' margins. Bidder 2 also sets the utility
 #' normalization. Use dollar margins for \code{auction2nd} and proportional
@@ -64,7 +68,10 @@
 #' payment, implying a negative marginal cost. Check that implication
 #' before relying on the predictions. In the auction model, common
 #' ownership raises the retailer's payment when either merging bidder wins,
-#' even though win probabilities stay fixed.
+#' even though win probabilities stay fixed. The increases of about
+#' 16,541 dollars for Bazaarvoice and 20,851 dollars for PowerReviews
+#' differ from the illustrative increases reported on page 206 of
+#' Miller (2014).
 #'
 #' The second example uses the rounded values reported by Panhans and
 #' Taragin. Their Bertrand specification combines the two other options and
@@ -93,8 +100,12 @@
 #'   \item{\code{costs}}{Marginal cost in dollars, \code{NA} where unknown.}
 #'   \item{\code{shares}}{Fraction of contracts won.}
 #' }
-#' @source \insertCite{miller2014;textual}{antitrust}, backup materials as transcribed in the antitrust second-score
-#' Logit example. See \code{data-raw/markets.R} for transcription provenance.
+#' @source \insertCite{miller2014;textual}{antitrust},
+#' \href{https://www.nathanhmiller.org/scoringauction.pdf#page=6}{p. 206},
+#' reports the alternatives, rounded shares and Bazaarvoice's payment and
+#' cost proxy. Other payments come from the earlier second-score Logit
+#' example (\code{data-raw/markets.R}). The share-weighted payment for
+#' bidders 1 and 4 rounds to the combined 37,183 dollars in the comparison.
 #' The comparison is from \insertCite{panhans2022;textual}{antitrust},
 #' Section 5, Table 1. For the published study see \insertCite{panhans2023;textual}{antitrust}.
 #' @references \insertAllCited{}

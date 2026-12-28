@@ -30,12 +30,17 @@ The DOJ announced the Labatt USA divestiture on November 14, 2008. The \href{htt
 \details{
 Use the six brewers in Table 5, keeping Miller and Coors separate as
 listed there. The 23 published brands account for 29.57 percent of the
-market. The example treats these shares as quantity shares. It adds the
+market in the combined Buffalo-Rochester grocery scanner data. The
+denominator includes the outside option, so these shares cannot be
+compared directly with within-beer shares for either city alone.
+The example treats these shares as quantity shares. It adds the
 8.37 percent omitted from the table to the paper's 62.06 percent outside
 share. This fixes the outside alternative and excludes strategic reactions
 from unlisted products.
 
-The table supplies proportional margins from a mixed Logit model.
+Table 5 reports the Bertrand simulation with mixed Logit demand
+estimated using product-level constraints. Its proportional margins
+are inputs to the example.
 Under simple Logit with Bertrand pricing and a price coefficient of -1,
 a firm with total share S sets a common absolute markup of 1/(1 - S).
 Dividing by each brand's proportional margin gives its implied price

@@ -25,16 +25,23 @@ network operator. How much the merger affects prices depends on whether
 DISH would have entered the market anyway.
 }
 \details{
-The example uses T-Mobile's accounting margin and a market elasticity of
--0.3 to infer the Logit price coefficient and the share of consumers who
-choose the outside option. It models DISH as an entrant with Sprint's
-mean utility and marginal cost.
+The \code{alm} variant starts with shares among the four carriers.
+T-Mobile's accounting margin and a market elasticity of -0.3 suffice
+to infer the Logit price coefficient and the share choosing the
+outside option. The model uses the same price coefficient for every
+carrier, so the other three margins provide a check on the fit.
+For Verizon it implies a 39.2 percent margin, well below the 60.5
+percent accounting proxy.
 
+DISH enters with Sprint's mean utility and marginal cost.
 Both comparisons use the same postmerger prices. In the first
 (\code{induced}), DISH enters only if the merger occurs. In the second
 (\code{present}), DISH enters with or without the merger. The example
 assumes no cost savings or divestitures and leaves the probability of
-entry unspecified.
+entry unspecified. In the 2021 paper, T-Mobile and Sprint prices rise
+3.1 and 4.4 percent with induced entry and 4.0 and 5.2 percent with
+DISH already present. The authors' separate analysis of entry
+incentives rules out induced entry under their calibration.
 
 On April 1, 2020, a federal court entered the DOJ settlement requiring
 divestitures to DISH.
@@ -48,13 +55,15 @@ k <- match("Sprint", d$product)
 fit <- with(d, antitrust::calibrate("logit", "bertrand", variant = "alm",
   prices = prices, shares = shares, ownerPre = ownerPre, labels = product,
   margins = ifelse(product == "TMobile", margins, NA_real_), mktElast = -0.3))
-cbind(proxy = d$margins, fitted = calcMargins(fit))
+# Accounting and implied margins as percentages of price.
+100 * cbind(proxy = d$margins, fitted = calcMargins(fit))
 dish <- entrant("DISH", meanval = coef(fit)$meanval[k], cost = calcMC(fit)[k])
 entry <- simulate(fit, counterfactual(entry = dish))
 both <- simulate(fit, counterfactual(ownership = c(Sprint = "TMobile"), entry = dish))
-after <- calcPrices(both, FALSE)[c(j, k)]
+# Percentage price increases relative to each no-merger scenario.
+after <- calcPrices(both, pre = FALSE)[c(j, k)]
 100 * cbind(induced = after / d$prices[c(j, k)] - 1,
-  present = after / calcPrices(entry, FALSE)[c(j, k)] - 1)
+  present = after / calcPrices(entry, pre = FALSE)[c(j, k)] - 1)
 }
 \references{
 \insertAllCited{}

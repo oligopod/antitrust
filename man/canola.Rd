@@ -13,6 +13,9 @@ price, both in Canadian dollars per tonne and constant within a scenario.
 }
 \source{
 \insertCite{gray2024;textual}{antitrust}, Sections 3.3--3.4 and Tables 7--8.
+The preliminary assessment acknowledges research support from the
+Agricultural Producers Association of Saskatchewan, Alberta Grains and
+the Saskatchewan barley and wheat development commissions.
 \url{https://apas.ca/pub/2024/Documents/2024/preliminary-assessment-bv-merger---usask---final-report-for-release.pdf}
 }
 \usage{
@@ -29,8 +32,10 @@ The Cournot model treats the crush margin as the price. The baseline
 margin of 80 dollars per tonne and the linear inverse demand intercept
 of 300 imply a market elasticity of -80/220. The study compares 2023
 capacity with planned capacity for 2025 and reports postmerger margins
-of 83.44 and 88.07 dollars per tonne. The expansion scenario uses
-planned capacity. Actual output in 2025 may differ.
+of 83.44 and 88.07 dollars per tonne. Both Viterra and Louis Dreyfus
+expand in the 2025 scenario. Actual output may differ.
+The example assumes each firm's marginal cost rises linearly from
+zero with its own output.
 
 Canada approved the acquisition subject to conditions on January 9, 2025
 (Order in Council P.C. 2025-0002). Transport Canada announced the decision

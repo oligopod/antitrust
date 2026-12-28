@@ -37,9 +37,16 @@ investment scenario it assumes Altria weights JLI's profits by 0.35 and
 the original JLI owners retain 0.65 of JLI's profits and no interest in
 Altria's profits.
 
-The example reports compensating variation per potential buyer in
-normalized units. Reproducing the expert's annual dollar loss would also
-require actual prices and market size.
+Each row of \code{stake} identifies the firm setting a price. Each
+column identifies the product whose profit enters that decision.
+Only Altria puts weight on the other firm's profit.
+
+Positive compensating variation means consumers lose. One unit is
+the common initial product price. Per potential buyer, the stake
+alone costs about 0.0076 units and exit alone costs about 0.0372.
+Both scenarios start from the same baseline, so adding the losses
+would not measure their joint effect. Reproducing the expert's annual
+dollar loss would also require actual prices and market size.
 
 On June 30, 2023, after Altria relinquished its stake, the FTC vacated the
 administrative law judge's initial decision and dismissed the complaint.
@@ -58,9 +65,9 @@ fit <- antitrust::specify("logit", "bertrand", prices = rep(1, length(firms)),
   ownerPre = firms, labels = firms, priceOutside = 0,
   parameters = list(alpha = -4, meanval = log(inside / 0.2) + 4))
 stake <- diag(length(firms))
-jli <- match("JLI", firms)
-stake[match("Altria", firms), jli] <- 0.35
-stake[jli, jli] <- 0.65
+dimnames(stake) <- list(firms, firms)
+stake["Altria", "JLI"] <- 0.35
+stake["JLI", "JLI"] <- 0.65
 minority <- simulate(fit, counterfactual(ownership = stake))
 withdrawal <- simulate(fit, counterfactual(exit = "Altria"))
 c(stakeOnly = CV(minority), exitOnly = CV(withdrawal))
