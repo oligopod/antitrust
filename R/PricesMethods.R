@@ -285,7 +285,8 @@ setMethod(
 # positive costs of sales toward zero. Profit then has a finite supremum
 # but no finite maximizing price vector. Other conduct has different FOCs.
 .check_closed_bertrand <- function(object, pre, subset) {
-    family <- class(object)[[1L]]
+    # ALM can normalize a fitted outside share at its lower bound to zero.
+    family <- sub("ALM$", "", class(object)[[1L]])
     if (!object@output || !family %in% c("Logit", "LogitNests", "LogitBLP", "CES", "CESNests"))
         return(invisible(NULL))
     # Follow the outside term used by each calcShares() method.

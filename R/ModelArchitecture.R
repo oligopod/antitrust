@@ -879,9 +879,9 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
                  ". Resize the matrix or update active products by name.")
         }
     }
-    if (is.null(ownership) || is.matrix(ownership) || is.null(names(ownership))) {
-        return(ownership)
-    }
+    if (is.null(ownership) || is.matrix(ownership)) return(ownership)
+    .check_owner_ids(ownership)
+    if (is.null(names(ownership))) return(ownership)
     labels <- model@labels
     active <- if (methods::is(model, "Cournot")) {
         labels <- labels[[1L]]
@@ -890,11 +890,6 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         model@subset
     } else rep(TRUE, length(labels))
     if (anyDuplicated(labels)) stop("named 'ownership' requires unique fitted labels")
-    if (!(is.character(ownership) || is.numeric(ownership) || is.factor(ownership)) ||
-        anyNA(ownership) || any(!nzchar(as.character(ownership))) ||
-        (is.numeric(ownership) && any(!is.finite(ownership)))) {
-        stop("named 'ownership' must supply a valid firm identifier for each named product")
-    }
     ownership <- stats::setNames(as.character(ownership), names(ownership))
     replacements <- .resolve_named_shock(ownership, labels, active, "ownership",
                                           default = NA_character_)

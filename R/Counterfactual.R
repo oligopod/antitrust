@@ -222,7 +222,8 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 #'   a single appended step.
 #' @param ownership Firm labels or an ownership matrix describing ownership
 #'   after this step. Supply one firm label per product or plant, including
-#'   inactive ones. In antitrust models, a named vector changes only the
+#'   inactive ones. Use nonblank labels or finite numbers. To remove a product,
+#'   use \code{exit}. In antitrust models, a named vector changes only the
 #'   specified active products or plants, using their labels as names. When
 #'   full ownership was supplied only as a matrix, each firm's identifier is
 #'   the label of its first product or plant. Use a full matrix for

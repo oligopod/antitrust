@@ -165,7 +165,16 @@ setMethod(
       stop("'subset' must be a logical vector the same length as 'shares' with at least one TRUE value")
     }
     .check_closed_bertrand(object, pre, subset)
-    if (.mixed_firm_retention(object, pre, subset)) {
+    # With a sole owner and an outside good, the aggregate search can
+    # settle on prices that violate the portfolio first-order conditions.
+    # Use the checked price solver, keeping an explicit subset in force.
+    ownership <- if (pre) object@ownerPre else object@ownerPost
+    sole <- object@output && class(object)[[1L]] %in% c("CES", "CESALM", "CESNests") &&
+      all(ownership[subset, subset, drop = FALSE] == 1)
+    if (sole || .mixed_firm_retention(object, pre, subset)) {
+      if (sole) {
+        if (pre) attr(object, "antitrust_subset_pre") <- subset else object@subset <- subset
+      }
       prices <- calcPrices(object, pre = pre, subset = subset)
       if (pre) object@pricePre <- prices else object@pricePost <- prices
       return(calcMargins(object, pre = pre, level = level))

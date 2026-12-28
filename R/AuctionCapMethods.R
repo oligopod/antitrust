@@ -47,9 +47,11 @@ NULL
 .auction_capacities <- function(object, pre) {
   capacity <- object@capacities
   if (!pre) {
+    .check_owner_ids(object@ownerPre)
+    .check_owner_ids(object@ownerPost)
     pre <- as.character(object@ownerPre)
     post <- as.character(object@ownerPost)
-    if (anyNA(pre) || anyNA(post) || anyDuplicated(pre) ||
+    if (anyDuplicated(pre) ||
         !all(unique(post) %in% pre[pre == post]))
       stop("Each post-merger bidder needs a unique surviving pre-merger bidder row")
     capacity <- capacity * (1 + object@mcDelta)

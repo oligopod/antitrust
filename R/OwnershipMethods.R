@@ -40,6 +40,18 @@ setGeneric (
   def=function(object,...){standardGeneric("ownerToVec")}
 )
 
+# Invalid IDs can erase a product's own profit weight or create a spurious
+# common owner. Check before factorization or conversion to character.
+.check_owner_ids <- function(ids) {
+    if (!is.null(dim(ids)) ||
+        !(is.character(ids) || is.numeric(ids) || is.factor(ids)) ||
+        anyNA(ids) || (is.numeric(ids) && any(!is.finite(ids))) ||
+        any(!nzchar(trimws(as.character(ids), whitespace = "[\\h\\v]"), keepNA = FALSE))) {
+        stop("'ownership' must supply a valid firm identifier for each product or plant. ",
+             "Use nonblank labels or finite numbers.")
+    }
+}
+
 .ownership_matches_ids <- function(owner, ids) {
     is.matrix(owner) && !is.null(ids) && !is.matrix(ids) &&
         all(dim(owner) == length(ids)) && isTRUE(all(owner == outer(ids, ids, "==")))
@@ -70,11 +82,12 @@ setMethod(
       if (any(dim(thisOwner) != nprod))
         stop("'ownership' matrix must be ", nprod, " x ", nprod,
              "; got ", nrow(thisOwner), " x ", ncol(thisOwner))
-    } else if (is.vector(thisOwner) || is.factor(thisOwner)) {
+    } else {
       # Logical row/column indices otherwise silently recycle short vectors.
       if (length(thisOwner) != nprod)
         stop("'ownership' must supply one owner per product or plant (expected ",
              nprod, ", got ", length(thisOwner), "). Use named updates in counterfactual() for partial transfers.")
+      .check_owner_ids(thisOwner)
       owners <- as.numeric(factor(thisOwner, levels= unique(thisOwner)))
       thisOwner <- matrix(0,ncol=nprod,nrow=nprod)
 
