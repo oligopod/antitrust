@@ -1,3 +1,15 @@
+# antitrust 1.0.1.9022
+
+- Compare Stackelberg leader profits across follower entry and capacity
+  thresholds in a single linear market with independent plants, one leader
+  and supported built-in costs. `checkEquilibrium()` reports the remaining
+  profit gain as `leader_deviation` in these cases.
+- In nested second-score auctions, calibrate and report margins conditional
+  on the winning bid. Refit models with owners spanning several nests.
+  Non-partition ownership matrices retain the weighted approximation with
+  a warning. Compensation now uses the nested score distribution when
+  costs or available bids change.
+
 # antitrust 1.0.1.9021
 
 - `network_model()` exposes final demand, its price Jacobian and strategic

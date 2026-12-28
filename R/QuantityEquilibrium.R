@@ -62,18 +62,37 @@
         sweep(crossprod(owner, retain * q), 2, dp, "*") - mc
     direction <- if (isFALSE(x@output)) -1 else 1
     if (methods::is(x, "Stackelberg")) {
+        # Compare the stored commitment with the best one after followers
+        # reoptimize. The ordinary follower KKT rows below still test their
+        # stored choices, independently of this profit comparison.
+        best <- .stack_response(x, pre, q)
+        if (!is.null(best)) {
+            gain <- best$gain / best$scale
+            msg <- if (gain > tol) sprintf(
+                "Changing leader quantity to %.10g raises profit by %.10g after follower responses.",
+                best$quantity[best$leader, 1L], best$gain) else ""
+            rows <- rbind(rows, .eq_row("leader_deviation", gain, tol,
+                product = x@labels[[1]][best$leader], message = msg))
+        }
         d2p <- ifelse(x@demand == "linear", 0, dp * (x@slopes - 1) / total)
         extra <- .eq_leader_gradient(x, pre, q, active, owner, cap, dp, d2p, tol, direction * grad)
-        if (is.null(extra)) return(rbind(rows, .eq_row("quantity_kkt", status = "unavailable",
-            message = "Cannot verify follower response at a kink, with shared capacity or ownership, or with a singular Jacobian.")))
-        grad <- grad + extra
+        if (!is.null(extra)) {
+            grad <- grad + extra
+        } else if (!is.null(best)) {
+            # At a kink the global comparison replaces the undefined
+            # leader derivative. Keep every follower in the local check.
+            active[best$leader, 1L] <- FALSE
+        } else {
+            return(rbind(rows, .eq_row("quantity_kkt", status = "unavailable",
+                message = "Cannot verify follower response at a kink, with shared capacity or ownership, or with a singular Jacobian.")))
+        }
     }
     scale <- pmax(abs(grad + mc), abs(mc), 1)
     grad <- direction * grad
     # A binding plant has one nonnegative shadow price across its goods.
     # Unproduced goods may earn no more than that shadow price.
     shadow <- vapply(seq_len(nrow(q)), function(i) {
-        if (gap[i] > tol) return(0)
+        if (gap[i] > tol || !any(active[i, ])) return(0)
         max(0, grad[i, active[i, ]])
     }, numeric(1))
     residual <- grad - shadow

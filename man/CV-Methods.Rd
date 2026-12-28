@@ -78,6 +78,10 @@ Logit and nested Logit use changes in the inclusive value.
   Positive CV represents a consumer loss in an ordinary output price
   game. The second-score Logit auction also
   accounts for changes in expected payments through supplier margins.
+  In nested second-score auctions, compensation equals the decline in
+  expected best score plus the change in expected winner rent. A positive
+  value represents a loss to the non-bidding side. A common cost change
+  can shift welfare even when all win probabilities are unchanged.
 
   CES and nested CES require the outside expenditure share to be
   identified by the fit. For posted output prices, CV equals total

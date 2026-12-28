@@ -219,6 +219,16 @@ Suppose a buyer needs one unit and ranks suppliers' offers by
   margins to estimate substitution within groups. The ALM constructor
   uses additional margin information to infer the share of the outside
   option.
+
+  With nested Logit, the expected margin can depend on which of a
+  supplier's bids wins. Calibration and prediction condition on that bid.
+  The win-weighted sum across bids equals the supplier's expected rent
+  per opportunity. Supply firm identifiers or an ownership matrix that
+  partitions bids into disjoint portfolios. For other matrices the
+  constructor warns and retains the weighted portfolio approximation.
+  A conditional payment requires a positive win probability. If an
+  active probability rounds to zero, check the nest scale and cost
+  change before interpreting the result.
 }
 \examples{
 # Baseline firms each sell one product with a win probability below one.

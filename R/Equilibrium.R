@@ -167,9 +167,17 @@
 #' marginal revenue. At capacity, positive outputs must earn the same
 #' nonnegative marginal profit and zero outputs may earn no more. Stackelberg
 #' leaders anticipate followers' joint local response. A strict zero or a
-#' binding single-product follower has locally fixed output. At a kink, with
-#' joint follower capacity, shared leader-follower ownership or a singular
-#' response system, the independent leader check reports unavailable.
+#' binding single-product follower has locally fixed output.
+#' In one linear market with one active leader, at least one active
+#' follower, independent single-plant firms and built-in constant or
+#' increasing linear marginal costs (constant marginal values for inputs),
+#' \code{leader_deviation} compares the best attainable
+#' profit with profit at the stored commitment, allowing active followers
+#' to respond in both cases. The gain is divided by the larger absolute
+#' profit or one, whichever is greater. At a follower kink this comparison
+#' replaces the leader derivative. In other models the checks remain local
+#' and can report unavailable at a kink, with joint follower capacity,
+#' shared leader-follower ownership or a singular response system.
 #' For differentiated second-score auctions and bargaining, the payment
 #' identity compares stored payments with the model-implied level margin.
 #' It does not test strategic deviations. Compatible trade models use
