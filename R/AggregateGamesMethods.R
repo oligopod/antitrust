@@ -9,6 +9,8 @@
 #' Nash-Bertrand pricing game with either Logit or CES demand; bargaining and
 #' second-score wrappers reuse the corresponding model-specific first-order
 #' conditions after obtaining an AG-compatible starting point.
+#' Nested Logit and nested CES Bertrand models use the standard price
+#' solver to account for substitution within nests.
 #' @param object An instance of one of the classes listed above.
 #' @param pre Use the state immediately before the selected step (TRUE, the default)
 #'   or its outcome (FALSE).
@@ -44,6 +46,25 @@ setGeneric (
   .eq_warn_max(object, prices[subset], pre, subset)
 }
 
+# Flat aggregate formulas omit within-nest substitution. Use the full
+# Bertrand derivatives and keep explicit subsets in force for both the
+# price solve and the subsequent margin calculation.
+.nested_ag <- function(object) {
+  class(object)[[1L]] %in% c("LogitNests", "LogitNestsALM", "CESNests")
+}
+
+.full_ag_solve <- function(object, pre, subset, isMax = FALSE, level = NULL) {
+  if (missing(subset)) {
+    subset <- if (pre) attr(object, "antitrust_subset_pre", exact = TRUE) else object@subset
+    if (is.null(subset)) subset <- rep(TRUE, length(object@shares))
+  }
+  if (pre) attr(object, "antitrust_subset_pre") <- subset else object@subset <- subset
+  prices <- calcPrices(object, pre = pre, isMax = isMax, subset = subset)
+  if (is.null(level)) return(prices)
+  if (pre) object@pricePre <- prices else object@pricePost <- prices
+  calcMargins(object, pre = pre, level = level)
+}
+
 ## compute margins using aggregate games method
 ## 
 #'@rdname MarginsAG-Methods
@@ -52,6 +73,9 @@ setMethod(
   f= "calcMarginsAG",
   signature= "Logit",
   definition=function(object,pre=TRUE, level=FALSE, subset){
+    if (.nested_ag(object)) {
+      return(.full_ag_solve(object, pre, subset, level = level))
+    }
     
     output <- ifelse(object@output,-1,1)
     meanval <- .state_meanval(object, pre)
@@ -65,11 +89,11 @@ setMethod(
       stop("'subset' must be a logical vector the same length as 'shares' with at least one TRUE value")
     }
     .check_closed_bertrand(object, pre, subset)
-    if (.mixed_firm_retention(object, pre, subset)) {
-      prices <- calcPrices(object, pre = pre, subset = subset)
-      if (pre) object@pricePre <- prices else object@pricePost <- prices
-      return(calcMargins(object, pre = pre, level = level))
-    }
+    ownership <- if (pre) object@ownerPre else object@ownerPost
+    sole <- object@output && class(object)[[1L]] %in% c("Logit", "LogitALM") &&
+      all(ownership[subset, subset, drop = FALSE] == 1)
+    if (sole || .mixed_firm_retention(object, pre, subset))
+      return(.full_ag_solve(object, pre, subset, level = level))
     
     if( pre) {
       mc <- object@mcPre
@@ -152,6 +176,9 @@ setMethod(
   f= "calcMarginsAG",
   signature= "CES",
   definition=function(object,pre=TRUE, level=FALSE, subset){
+    if (.nested_ag(object)) {
+      return(.full_ag_solve(object, pre, subset, level = level))
+    }
     
     output <- ifelse(object@output,1,-1)
     meanval <- .state_meanval(object, pre)
@@ -169,16 +196,10 @@ setMethod(
     # settle on prices that violate the portfolio first-order conditions.
     # Use the checked price solver, keeping an explicit subset in force.
     ownership <- if (pre) object@ownerPre else object@ownerPost
-    sole <- object@output && class(object)[[1L]] %in% c("CES", "CESALM", "CESNests") &&
+    sole <- object@output && class(object)[[1L]] %in% c("CES", "CESALM") &&
       all(ownership[subset, subset, drop = FALSE] == 1)
-    if (sole || .mixed_firm_retention(object, pre, subset)) {
-      if (sole) {
-        if (pre) attr(object, "antitrust_subset_pre") <- subset else object@subset <- subset
-      }
-      prices <- calcPrices(object, pre = pre, subset = subset)
-      if (pre) object@pricePre <- prices else object@pricePost <- prices
-      return(calcMargins(object, pre = pre, level = level))
-    }
+    if (sole || .mixed_firm_retention(object, pre, subset))
+      return(.full_ag_solve(object, pre, subset, level = level))
 
     ## The closed-form CES aggregation is numerically well behaved for output
     ## markets (gamma > 1).  For input markets, use the package's elasticity
@@ -270,6 +291,9 @@ setMethod(
   f= "calcPricesAG",
   signature= "Logit",
   definition=function(object,pre=TRUE,isMax=FALSE,subset){
+    if (.nested_ag(object)) {
+      return(.full_ag_solve(object, pre, subset, isMax = isMax))
+    }
     
     
     priceStart <- object@priceStart
@@ -311,6 +335,9 @@ setMethod(
   f= "calcPricesAG",
   signature= "CES",
   definition=function(object,pre=TRUE,isMax=FALSE,subset){
+    if (.nested_ag(object)) {
+      return(.full_ag_solve(object, pre, subset, isMax = isMax))
+    }
     nprods <- length(object@shares)
     if (missing(subset)) subset <- if (pre) rep(TRUE, nprods) else object@subset
     if (!is.logical(subset) || length(subset) != nprods || !any(subset)) {
@@ -350,7 +377,9 @@ setMethod(
     margins <- methods::selectMethod("calcMarginsAG", "Logit")(
       object, pre = pre, level = level, subset = subset
     )
-    margins[subset] <- (1 - barg[subset]) * margins[subset]
+    # Mixed retention uses calcMargins(), which already applies bargaining.
+    if (!.mixed_firm_retention(object, pre, subset))
+      margins[subset] <- (1 - barg[subset]) * margins[subset]
     names(margins) <- object@labels
     margins
   }
@@ -367,6 +396,8 @@ setMethod(
     if (!is.logical(subset) || length(subset) != nprods || !any(subset)) {
       stop("'subset' must be a logical vector the same length as 'shares' with at least one TRUE value")
     }
+    if (.mixed_firm_retention(object, pre, subset))
+      return(.full_ag_solve(object, pre, subset, isMax = isMax))
     ## Use the AG solution as a starting point, then enforce the bargaining
     ## first-order conditions with the established bargaining price solver.
     ## Bargaining changes the firm objective, so the plain Logit AG markup
@@ -399,7 +430,9 @@ setMethod(
     margins <- methods::selectMethod("calcMarginsAG", "CES")(
       object, pre = pre, level = level, subset = subset
     )
-    margins[subset] <- (1 - barg[subset]) * margins[subset]
+    # Mixed retention uses calcMargins(), which already applies bargaining.
+    if (object@output && !.mixed_firm_retention(object, pre, subset))
+      margins[subset] <- (1 - barg[subset]) * margins[subset]
     names(margins) <- object@labels
     margins
   }
@@ -416,6 +449,8 @@ setMethod(
     if (!is.logical(subset) || length(subset) != nprods || !any(subset)) {
       stop("'subset' must be a logical vector the same length as 'shares' with at least one TRUE value")
     }
+    if (.mixed_firm_retention(object, pre, subset))
+      return(.full_ag_solve(object, pre, subset, isMax = isMax))
     ## Use the CES AG solution to initialize the full bargaining FOCs.  The
     ## bargaining-specific objective is not the plain CES AG markup equation.
     agStart <- try(suppressWarnings(

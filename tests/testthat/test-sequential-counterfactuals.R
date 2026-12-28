@@ -97,6 +97,7 @@ test_that("a partial transfer cannot discard fractional ownership weights", {
     fit <- .seq_fit()
     fractional <- diag(3L)
     fractional[1L, 2L] <- 1e-9
+    fractional[2L, 2L] <- 1 - 1e-9
     first <- counterfactual(ownership = fractional, label = "Fractional")
     partial <- add_step(first, ownership = c(Prod2 = "A"))
     expect_error(simulate(fit, partial), "full common ownership")

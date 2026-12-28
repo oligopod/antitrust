@@ -79,6 +79,9 @@ setMethod(
     # General Cournot uses plants, not markets, as ownership units.
     nprod <- if (is.list(object@labels)) length(object@labels[[1]]) else length(object@labels)
     if (is.matrix(thisOwner)) {
+      if (!(is.numeric(thisOwner) || is.logical(thisOwner)) ||
+          any(!is.finite(thisOwner)) || any(thisOwner < 0))
+        stop("'ownership' matrix entries must be finite nonnegative profit interests")
       if (any(dim(thisOwner) != nprod))
         stop("'ownership' matrix must be ", nprod, " x ", nprod,
              "; got ", nrow(thisOwner), " x ", ncol(thisOwner))

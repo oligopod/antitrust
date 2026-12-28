@@ -45,6 +45,8 @@
 #' @param labels Length-k labels, defaulting to \code{"Prod1"}, etc.
 #' @param control.slopes Calibration optimizer controls used by the
 #'   applicable \code{\link{calcSlopes}} method.
+#' @param revenueRetentionPre For \code{ces.cournot}, optional positive product-level
+#'   seller revenue retention rates used for calibration and both price equilibria.
 #' @param weights Nonnegative product weights, all one by default.
 #' @param solver In \code{ces}, \code{"nleqslv"} (default) for the ordinary
 #'   nonlinear solve, or \code{"ag"} for an aggregative-games solve.
@@ -332,7 +334,7 @@ ces.cournot <- function(prices, shares, margins, diversions,
                         control.slopes,
                         control.equ,
                         labels = paste("Prod", 1:length(prices), sep = ""),
-                        ...) {
+                        ..., revenueRetentionPre = NULL) {
   if (missing(diversions)) {
     diversions <- matrix(NA, nrow = length(shares), ncol = length(shares))
   }
@@ -367,6 +369,7 @@ ces.cournot <- function(prices, shares, margins, diversions,
   result@ownerPost <- ownerToMatrix(result, FALSE)
 
   ## Calculate Demand Slope Coefficients
+  if (!is.null(revenueRetentionPre)) result <- setRetention(result, revenueRetentionPre)
   result <- calcSlopes(result)
 
   ## Calculate marginal cost

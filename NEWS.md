@@ -1,3 +1,12 @@
+# antitrust 1.0.1.9027
+
+- Reject negative and nonfinite ownership weights, enforce the column-sum
+  rule during simulation, and report cost increases by step.
+- Use the full Bertrand equations for nested Logit and CES when the
+  aggregate solver is requested. Flat formulas omit substitution within nests.
+- Account for product-specific revenue retention when fitting flat CES
+  Cournot and bargaining models.
+
 # antitrust 1.0.1.9026
 
 - Reject missing, blank and nonfinite owner IDs before assigning products

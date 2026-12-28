@@ -483,7 +483,7 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
         stop("argument(s) supplied more than once: ", paste(duplicate_core, collapse = ", "))
     }
     # These constructors use retained revenue in the observed margin equations.
-    calibrates_retention <- entry$calibrator %in% c("logit", "ces")
+    calibrates_retention <- entry$calibrator %in% c("logit", "ces", "ces.cournot", "bargaining.ces")
     if (calibrates_retention) constructor_args$revenueRetentionPre <- revenueRetentionPre
     # Set this only on the constructor call. update() stores the observed inputs.
     if (isTRUE(entry$baseline_only)) constructor_args$.baseline_only <- TRUE
@@ -1034,7 +1034,7 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         warning("A marginal cost reduction above 100% reverses the sign of nonzero costs. ",
                 "Use -0.05 for a 5% reduction.")
     }
-    if (any(mcDelta > 0, na.rm = TRUE)) {
+    if (isTRUE(model@output) && any(step_costs > 0, na.rm = TRUE)) {
         warning("positive values of 'mcDelta' imply an INCREASE in marginal costs")
     }
 
@@ -1046,6 +1046,9 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     } else {
         model@ownerPost <- ownerPost
         model@ownerPost <- ownerToMatrix(model, pre = FALSE)
+        # Slot replacement skips the constructor's check on portfolio shares.
+        if (is.matrix(ownerPost) && any(colSums(unique(ownerPost)) > 1, na.rm = TRUE))
+            stop("The columns of the matrix formed from the unique rows of 'ownerPost' must sum to no more than 1")
     }
     attr(model, "antitrust_owner_post") <- owner_ids
     model@mcDelta <- mcDelta
