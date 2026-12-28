@@ -44,6 +44,8 @@
 #' @param parmsStart A length 2 vector of starting values for ALM demand parameter estimation.
 #' @param mktElast Optional aggregate market elasticity used by the ALM
 #'   calibration; the default \code{NA} keeps legacy calibration behavior.
+#' @param revenueRetentionPre For \code{bargaining.ces}, optional positive product-level
+#'   seller revenue retention rates used for calibration and both price equilibria.
 #' @param weights A length k vector of product weights. Default is rep(1, length(shares)).
 #' @param solver A length-1 character vector specifying the solver algorithm used to calculate pre- and post-merger price equilibria. Options are \code{"nleqslv"} (default) or \code{"ag"} (Aggregative Games).
 #' @param control.slopes A list of control parameters for non-linear optimization routine.
@@ -86,7 +88,8 @@ bargaining.ces <- function(prices, shares, margins,
                            control.slopes,
                            control.equ,
                            labels = paste("Prod", 1:length(prices), sep = ""),
-                           solver = c("nleqslv", "ag")) {
+                           solver = c("nleqslv", "ag"),
+                           revenueRetentionPre = NULL) {
   solver <- match.arg(solver)
 
   ## Create BargainingCES container to store relevant data
@@ -123,6 +126,7 @@ bargaining.ces <- function(prices, shares, margins,
   result@ownerPost <- ownerToMatrix(result, FALSE)
 
   ## Calculate Demand Slope Coefficients
+  if (!is.null(revenueRetentionPre)) result <- setRetention(result, revenueRetentionPre)
   result <- calcSlopes(result)
 
   ## Calculate marginal cost

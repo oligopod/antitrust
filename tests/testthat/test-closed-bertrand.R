@@ -25,15 +25,17 @@ test_that("exiting rivals cannot leave a finite closed-market monopoly price", {
 })
 
 test_that("an outside alternative still disciplines a sole Logit seller", {
-    fit <- specify("logit", "bertrand", prices = c(2, 2), ownerPre = c("A", "B"),
-        parameters = list(alpha = -1, meanval = c(1, 1)), insideSize = 100,
-        baseline = "observed")
-    for (solver in c("ag", "nleqslv")) {
-        result <- simulate(fit, counterfactual(ownership = c("A", "A")), solver = solver)
-        p <- calcPrices(result, FALSE)
-        outside <- 1 / (1 + sum(exp(1 - p)))
-        expect_equal(unname(p - calcMC(result, FALSE)), rep(1 / outside, 2),
-                     tolerance = 1e-6)
+    for (value in c(1, 20)) {
+        fit <- specify("logit", "bertrand", prices = c(2, 2), ownerPre = c("A", "B"),
+            parameters = list(alpha = -1, meanval = rep(value, 2)), insideSize = 100,
+            baseline = "observed")
+        for (solver in c("ag", "nleqslv")) {
+            result <- simulate(fit, counterfactual(ownership = c("A", "A")), solver = solver)
+            p <- result@pricePost
+            outside <- 1 / (1 + sum(exp(value - p)))
+            expect_equal(unname(p - calcMC(result, FALSE)), rep(1 / outside, 2),
+                         tolerance = 1e-6)
+        }
     }
 })
 

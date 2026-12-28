@@ -49,3 +49,32 @@ test_that("a missing firm cannot erase own profit or pool unrelated brands", {
     expect_equal(ownerToMatrix(deal, FALSE), 1 * outer(beer$ownerPost, beer$ownerPost, "=="))
     expect_true(is.na(calcPrices(deal, FALSE)[6]))
 })
+
+test_that("a post-merger interest cannot assign more than all of a product's profit", {
+    fit <- calibrate("logit", "bertrand", prices = c(2, 2.2, 2.5),
+        shares = c(.35, .25, .2), margins = c(.4, .35, .3),
+        ownerPre = 1:3, insideSize = 100)
+    w <- diag(3)
+    w[1, 2] <- .5
+    expect_error(simulate(fit, counterfactual(ownership = w)), "unique rows")
+    expect_error(simulate(fit, ownerPost = w), "unique rows")
+    for (bad in c(-.5, NA_real_, Inf)) {
+        invalid <- w
+        invalid[1, 2] <- bad
+        expect_error(simulate(fit, counterfactual(ownership = invalid)), "finite nonnegative")
+    }
+    w[2, 2] <- .5
+    expect_equal(ownerToMatrix(simulate(fit, counterfactual(ownership = w)), FALSE), w)
+})
+
+test_that("cost increase warnings identify the submitted shock across steps", {
+    fit <- calibrate("logit", "bertrand", prices = c(2, 2.2, 2.5),
+        shares = c(.35, .25, .2), margins = c(.4, .35, .3),
+        ownerPre = 1:3, insideSize = 100)
+    for (sign in c(1, -1)) {
+        proposal <- add_step(counterfactual(costs = c(Prod1 = sign * .1)),
+                             costs = c(Prod1 = -sign * .05))
+        result <- qa_capture(simulate(fit, proposal), "cost changes in opposite directions")
+        expect_length(grep("INCREASE", result$warnings), 1L)
+    }
+})

@@ -26,7 +26,8 @@ bargaining.ces(
   control.slopes,
   control.equ,
   labels = paste("Prod", 1:length(prices), sep = ""),
-  solver = c("nleqslv", "ag")
+  solver = c("nleqslv", "ag"),
+  revenueRetentionPre = NULL
 )
 
 bargaining2nd.ces(
@@ -98,6 +99,9 @@ powers in \eqn{[0,1]} for the counterfactual, defaulting to
 
 \item{output}{a length 1 logical vector equal to TRUE if merger simulation performed
 on output market, FALSE if simulation performed on input market. Default TRUE.}
+
+\item{revenueRetentionPre}{For \code{bargaining.ces}, optional positive product-level
+seller revenue retention rates used for calibration and both price equilibria.}
 
 \item{weights}{A length k vector of product weights. Default is rep(1, length(shares)).}
 

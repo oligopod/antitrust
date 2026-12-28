@@ -98,7 +98,8 @@ ces.cournot(
   control.slopes,
   control.equ,
   labels = paste("Prod", 1:length(prices), sep = ""),
-  ...
+  ...,
+  revenueRetentionPre = NULL
 )
 
 ces.cournot.alm(
@@ -143,6 +144,9 @@ matrices. Element i,j is the weight on j's profit when choosing for i.}
 \item{output}{TRUE (default) for an output market, FALSE for an input
 market in constructors accepting this flag. Nested CES uses the
 output-market equations.}
+
+\item{revenueRetentionPre}{For \code{ces.cournot}, optional positive product-level
+seller revenue retention rates used for calibration and both price equilibria.}
 
 \item{weights}{Nonnegative product weights, all one by default.}
 

@@ -2321,6 +2321,7 @@ setMethod(
       idxPrice <- prices[idx]
     }
 
+    retainedOwner <- .retention_owner_bertrand(ownerPre, getRetention(object, TRUE))
     nprods <- length(shares)
 
     minD <- function(gamma, diagnose = FALSE) {
@@ -2332,13 +2333,9 @@ setMethod(
       elasticity <- (gamma - 1) * matrix(predshares, ncol = nprods, nrow = nprods, byrow = TRUE)
       diag(elasticity) <- -gamma + diag(elasticity)
 
-      elastInv <- try(solve(t(elasticity) * ownerPre), silent = TRUE)
-      if (any(class(elastInv) == "try-error")) {
-        elastInv <- MASS::ginv(t(elasticity) * ownerPre)
-      }
-
-      outSign <- ifelse(output, -1, 1)
-      marginsCand <- (1 - barg) * outSign * as.vector(elastInv %*% (predshares * diag(ownerPre))) / predshares
+      marginsCand <- (1 - barg) * .bertrand_revenue_margins(
+        elasticity, retainedOwner, predshares, if (output) -1 else 1
+      )
 
       elasticity_gap <- ifelse(output, 1, -1) *
         ((1 - gamma) * (1 - sum(predshares)) - 1) - mktElast
@@ -3276,6 +3273,7 @@ setMethod(
       idxPrice <- prices[idx]
     }
 
+    retainedOwner <- .retention_owner_bertrand(ownerPre, getRetention(object, TRUE))
     nprods <- length(shares)
     outSign <- ifelse(output, -1, 1)
 
@@ -3292,7 +3290,7 @@ setMethod(
       predshares <- predshares / (is.na(idx) + sum(predshares))
 
       ## CES Cournot margin:
-      firmShares <- as.numeric(ownerPre %*% predshares)
+      firmShares <- as.numeric(retainedOwner %*% predshares)
       safe_alpha <- if (is.null(alpha)) 0 else alpha
       denom <- gamma * (1 + gamma * safe_alpha)
       if (denom == 0) denom <- 1e-10

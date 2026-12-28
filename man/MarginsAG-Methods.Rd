@@ -93,6 +93,8 @@ Nocke and Schutz (2018). Assumes that firms are playing a
 Nash-Bertrand pricing game with either Logit or CES demand; bargaining and
 second-score wrappers reuse the corresponding model-specific first-order
 conditions after obtaining an AG-compatible starting point.
+Nested Logit and nested CES Bertrand models use the standard price
+solver to account for substitution within nests.
 }
 \references{
 \insertRef{Nocke2018}{antitrust}
