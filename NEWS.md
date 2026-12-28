@@ -1,3 +1,9 @@
+# antitrust 1.0.1.9025
+
+- Report flat CES margin and market elasticity discrepancies in their
+  natural units. The warning now describes calibration fit independently
+  of solver convergence. Existing estimation weights are unchanged.
+
 # antitrust 1.0.1.9024
 
 - Reject closed Logit Bertrand markets where a single firm owns every

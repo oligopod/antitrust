@@ -2145,6 +2145,31 @@ setMethod(
 )
 
 
+# Flat CES calibration retains its historical objective. Diagnose the fitted
+# proportional margins directly rather than comparing a currency-dependent
+# optimizer objective to a fixed tolerance.
+.ces_calibration_loss <- function(gap, prices, prod_weights, elasticity_gap, diagnose) {
+  if (!diagnose) {
+    errors <- prod_weights * (gap / prices)
+    return(sum(c(errors, elasticity_gap)^2, na.rm = TRUE))
+  }
+
+  observed <- !is.na(gap) & prod_weights > 0
+  details <- character()
+  if (any(observed)) {
+    rmse <- sqrt(weighted.mean(gap[observed]^2, prod_weights[observed]^2))
+    if (rmse > .01)
+      details <- sprintf("weighted margin RMSE %.2f percentage points", 100 * rmse)
+  }
+  if (!is.na(elasticity_gap) && abs(elasticity_gap) > .01)
+    details <- c(details, sprintf("absolute market elasticity error %.4g", abs(elasticity_gap)))
+  if (length(details))
+    warning("CES calibration fit: ", paste(details, collapse = ", "),
+            ". See calcDiagnostics() for fit and checkEquilibrium() for equilibrium checks.",
+            call. = FALSE)
+  invisible(NULL)
+}
+
 #' @rdname Params-Methods
 #' @export
 setMethod(
@@ -2193,7 +2218,7 @@ setMethod(
     ## such that predicted shares exactly match observed shares.
     ## Then optimize over gamma alone to match margins.
 
-    minD <- function(gamma) {
+    minD <- function(gamma, diagnose = FALSE) {
       ## Analytically compute meanval to perfectly fit shares
       meanval <- shares / (prices / idxPrice)^(1 - gamma)
       if (is.na(idx)) meanval <- meanval / idxShare
@@ -2209,16 +2234,10 @@ setMethod(
         elasticity, retainedOwner, predshares, if (output) -1 else 1
       )
 
-      m1 <- prod_weights * ((marginsCand - margins) / prices)
-      if (!is.na(mktElast)) {
-        mktElastCand <- ifelse(output, 1, -1) * ((1 - gamma) * (1 - sum(predshares)) - 1)
-        m2 <- mktElastCand - mktElast
-        measure <- sum(c(m1, m2)^2, na.rm = TRUE)
-      } else {
-        measure <- sum(m1^2, na.rm = TRUE)
-      }
-
-      return(measure)
+      elasticity_gap <- ifelse(output, 1, -1) *
+        ((1 - gamma) * (1 - sum(predshares)) - 1) - mktElast
+      .ces_calibration_loss(marginsCand - margins, prices, prod_weights,
+                            elasticity_gap, diagnose)
     }
 
 
@@ -2245,9 +2264,7 @@ setMethod(
     ## Use optimize() for 1D search over gamma
     minTheta <- optimize(minD, interval = c(lowerG, upperG))
 
-    if (minTheta$objective > 1e-4) {
-      warning("'calcSlopes' optimizer may not have found a good solution. Objective: ", minTheta$objective)
-    }
+    minD(minTheta$minimum, diagnose = TRUE)
 
     minGamma <- minTheta$minimum
     names(minGamma) <- "Gamma"
@@ -2306,7 +2323,7 @@ setMethod(
 
     nprods <- length(shares)
 
-    minD <- function(gamma) {
+    minD <- function(gamma, diagnose = FALSE) {
       meanval <- shares / (prices / idxPrice)^(1 - gamma)
       if (is.na(idx)) meanval <- meanval / idxShare
       predshares <- meanval * (prices / idxPrice)^(1 - gamma)
@@ -2323,16 +2340,10 @@ setMethod(
       outSign <- ifelse(output, -1, 1)
       marginsCand <- (1 - barg) * outSign * as.vector(elastInv %*% (predshares * diag(ownerPre))) / predshares
 
-      m1 <- prod_weights * ((marginsCand - margins) / prices)
-      if (!is.na(mktElast)) {
-        mktElastCand <- ifelse(output, 1, -1) * ((1 - gamma) * (1 - sum(predshares)) - 1)
-        m2 <- mktElastCand - mktElast
-        measure <- sum(c(m1, m2)^2, na.rm = TRUE)
-      } else {
-        measure <- sum(m1^2, na.rm = TRUE)
-      }
-
-      return(measure)
+      elasticity_gap <- ifelse(output, 1, -1) *
+        ((1 - gamma) * (1 - sum(predshares)) - 1) - mktElast
+      .ces_calibration_loss(marginsCand - margins, prices, prod_weights,
+                            elasticity_gap, diagnose)
     }
 
     if (output) {
@@ -2354,9 +2365,7 @@ setMethod(
 
     minTheta <- optimize(minD, interval = c(lowerG, upperG))
 
-    if (minTheta$objective > 1e-4) {
-      warning("'calcSlopes' optimizer may not have found a good solution. Objective: ", minTheta$objective)
-    }
+    minD(minTheta$minimum, diagnose = TRUE)
 
     minGamma <- minTheta$minimum
     names(minGamma) <- "Gamma"
@@ -3274,7 +3283,7 @@ setMethod(
     ## such that predicted shares exactly match observed shares.
     ## Then optimize over gamma alone to match margins.
 
-    minD <- function(gamma) {
+    minD <- function(gamma, diagnose = FALSE) {
       ## Analytically compute meanval to perfectly fit shares
       meanval <- shares / (prices / idxPrice)^(1 - gamma)
       if (is.na(idx)) meanval <- meanval / idxShare
@@ -3290,16 +3299,10 @@ setMethod(
       outSign <- ifelse(output, 1, -1)
       marginsCand <- outSign * (1 / gamma + ((gamma - 1) * (1 + safe_alpha) / denom) * firmShares)
 
-      m1 <- prod_weights * ((marginsCand - margins) / prices)
-      if (!is.na(mktElast)) {
-        mktElastCand <- ifelse(output, 1, -1) * ((1 - gamma) * (1 - sum(predshares)) - 1)
-        m2 <- mktElastCand - mktElast
-        measure <- sum(c(m1, m2)^2, na.rm = TRUE)
-      } else {
-        measure <- sum(m1^2, na.rm = TRUE)
-      }
-
-      return(measure)
+      elasticity_gap <- ifelse(output, 1, -1) *
+        ((1 - gamma) * (1 - sum(predshares)) - 1) - mktElast
+      .ces_calibration_loss(marginsCand - margins, prices, prod_weights,
+                            elasticity_gap, diagnose)
     }
 
 
@@ -3325,9 +3328,7 @@ setMethod(
     ## Use optimize() for 1D search over gamma
     minTheta <- optimize(minD, interval = c(lowerG, upperG))
 
-    if (minTheta$objective > 1e-4) {
-      warning("'calcSlopes' optimizer may not have found a good solution. Objective: ", minTheta$objective)
-    }
+    minD(minTheta$minimum, diagnose = TRUE)
 
     minGamma <- minTheta$minimum
     names(minGamma) <- "Gamma"

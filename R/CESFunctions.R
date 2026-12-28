@@ -62,6 +62,15 @@
 #'   is consistent with the assumed conduct. The differentiated Cournot
 #'   constructor uses quantity-setting conditions for this comparison.
 #'
+#'   Flat CES calibration with observed shares warns when the weighted
+#'   root mean squared error in observed proportional margins exceeds one
+#'   percentage point or the absolute market elasticity error exceeds 0.01.
+#'   A discrepancy can remain at the optimum. See \code{\link{calcDiagnostics}}
+#'   for calibration fit and \code{\link{checkEquilibrium}} for equilibrium checks.
+#'   The estimation criterion divides each margin error by its price before
+#'   weighting. When also fitting \code{mktElast}, changing currency units
+#'   can therefore change the relative weight of the elasticity and the fit.
+#'
 #'   With positive outside expenditure, the outside good has quality weight
 #'   one and price \code{priceOutside}. With no outside good, an inside
 #'   product fixes the quality scale. The ALM variants use additional
