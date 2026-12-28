@@ -40,6 +40,9 @@
 #'   \code{NA} level. For signed input-market rates, price differences in
 #'   levels remain interpretable even when proportional changes cannot be
 #'   calculated.
+#'   Unconstrained output Bertrand models with Logit or CES demand reject
+#'   sole ownership of all active products without an outside good, including
+#'   when rivals exit. In this case prices have no finite interior solution.
 #' @seealso \code{\link{calcPriceDelta}}, \code{\link{calcMargins}},
 #'   \code{\link{simulate}}, \code{\link{calcPricesHypoMon}}
 #' @details Pass an \code{\linkS4class{AntitrustFit}} to evaluate the
@@ -276,6 +279,26 @@ setMethod(
     prices
 }
 
+# In closed Logit markets, a common price increase raises profit at fixed
+# quantities (for BLP, the common shift cancels within each draw). In closed
+# CES markets, scaling prices up leaves expenditure fixed while driving
+# positive costs of sales toward zero. Profit then has a finite supremum
+# but no finite maximizing price vector. Other conduct has different FOCs.
+.check_closed_bertrand <- function(object, pre, subset) {
+    family <- class(object)[[1L]]
+    if (!object@output || !family %in% c("Logit", "LogitNests", "LogitBLP", "CES", "CESNests"))
+        return(invisible(NULL))
+    # Follow the outside term used by each calcShares() method.
+    outside <- if (family == "LogitNests") object@shareInside < 1 else is.na(object@normIndex)
+    if (outside) return(invisible(NULL))
+    owner <- if (pre) object@ownerPre else object@ownerPost
+    if (all(owner[subset, subset, drop = FALSE] == 1)) {
+        demand <- if (family %in% c("CES", "CESNests")) "CES" else "Logit"
+        stop(demand, " demand without an outside good has no finite Bertrand equilibrium ",
+             "when one firm owns every active product.", call. = FALSE)
+    }
+}
+
 #' @rdname Prices-Methods
 #' @export
 setMethod(
@@ -308,17 +331,7 @@ setMethod(
       stop("'subset' must be a logical vector the same length as 'shares' with at least one TRUE value")
     }
 
-    ## A homogeneous CES market with no outside good has constant total
-    ## revenue.  If one firm owns every product, its Bertrand profit is
-    ## unbounded above and there is no finite price equilibrium.  Returning a
-    ## very large stalled price vector is more dangerous than a clear error.
-    owner_check <- if (pre) object@ownerPre else object@ownerPost
-    plain_ces <- class(object)[1] %in% c("CES", "CESNests")
-    if (plain_ces && object@output && !is.na(object@normIndex) &&
-      all(owner_check[subset, subset, drop = FALSE] == 1)) {
-      stop("CES demand without an outside good has no finite Bertrand equilibrium when one firm owns every product.")
-    }
-
+    .check_closed_bertrand(object, pre, subset)
 
     priceStart <- priceStart[subset]
 
@@ -1071,6 +1084,7 @@ setMethod(
     }
 
 
+    .check_closed_bertrand(object, pre, subset)
     priceStart <- priceStart[subset]
 
     ## Every LogitBLP class except MonComBLP (which has its own conduct), so

@@ -1,3 +1,9 @@
+# antitrust 1.0.1.9024
+
+- Reject closed Logit Bertrand markets where a single firm owns every
+  active product, including after rivals exit. Apply the active-product
+  test consistently to CES aggregate pricing as well.
+
 # antitrust 1.0.1.9023
 
 - Reject ownership vectors and matrices that do not match the number of
