@@ -90,6 +90,16 @@
 #'   margins to estimate substitution within groups. The ALM constructor
 #'   uses additional margin information to infer the share of the outside
 #'   option.
+#'
+#'   With nested Logit, the expected margin can depend on which of a
+#'   supplier's bids wins. Calibration and prediction condition on that bid.
+#'   The win-weighted sum across bids equals the supplier's expected rent
+#'   per opportunity. Supply firm identifiers or an ownership matrix that
+#'   partitions bids into disjoint portfolios. For other matrices the
+#'   constructor warns and retains the weighted portfolio approximation.
+#'   A conditional payment requires a positive win probability. If an
+#'   active probability rounds to zero, check the nest scale and cost
+#'   change before interpreting the result.
 #' @return \code{auction2nd.logit} returns an instance of \code{\linkS4class{Auction2ndLogit}},
 #' a child class of \code{\linkS4class{Logit}}. \code{auction2nd.logit.nests} returns an instance of \code{\linkS4class{Auction2ndLogitNests}}.
 #' \code{auction2nd.logit.alm} returns an instance of \code{\linkS4class{Auction2ndLogitALM}}.
@@ -246,6 +256,12 @@ auction2nd.logit.nests <- function(prices, shares, margins,
   ## Convert ownership vectors to ownership matrices
   result@ownerPre <- ownerToMatrix(result, TRUE)
   result@ownerPost <- ownerToMatrix(result, FALSE)
+  if (!.nested_bid_partition(result@ownerPre) ||
+      !.nested_bid_partition(result@ownerPost)) {
+    warning("Nested second-score auctions require disjoint full ownership for bid-specific rents. ",
+            "Using the weighted portfolio approximation where ownership is not a partition.",
+            call. = FALSE)
+  }
 
 
   ## Calculate Demand Slope Coefficients

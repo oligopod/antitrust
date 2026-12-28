@@ -637,6 +637,71 @@ setMethod(
 )
 
 
+# A portfolio is the set of competing bids removed when its best offer
+# wins. Only a partition of the bids identifies such sets.
+.nested_bid_partition <- function(owner) {
+  .ownership_matches_ids(owner, max.col(owner, ties.method = "first"))
+}
+
+# Expected score gap conditional on the winning nest, in units of
+# 1/abs(alpha). Rivals' scores must all lie below the winner by y, while
+# the firm's other scores need only lose. Differentiating the joint GEV
+# distribution at these two thresholds gives the survival probability
+# below. Within a nest all the firm's bids have the same conditional gap.
+.nested_bid_gap <- function(mass, rival, sigma) {
+  # With no rival in a nest its maximum acts like one flat bid. Simplify
+  # before integrating to avoid 0 times infinity in the right tail.
+  sigma[rival == 0] <- 1
+  other <- max(0, 1 - sum(mass))
+  vapply(seq_along(mass), function(i) {
+    # y = sigma[i] * t^2 resolves both the winning nest's scale and
+    # rapid changes near zero when other nests are much narrower.
+    integrand <- function(t) {
+      z <- t^2
+      h <- exp(-outer(sigma[i] * z, 1 / sigma))
+      B <- sweep(sweep(h, 2, 1 - rival, "*"), 2, rival, "+")
+      denominator <- other + drop(sweep(B, 2, sigma, "^") %*% mass)
+      logNumerator <- if (sigma[i] == 1) -z else -z + (sigma[i] - 1) * log(B[, i])
+      2 * t * exp(logNumerator) / denominator
+    }
+    sigma[i] * stats::integrate(integrand, 0, Inf, rel.tol = 1e-10)$value
+  }, numeric(1))
+}
+
+# Use identical conditional moments for parameter recovery and payments.
+.nested_bid_markup <- function(shares, nests, owner, sigma) {
+  if (!length(shares)) return(numeric())
+  if (any(!is.finite(shares) | shares <= 0))
+    stop("Cannot condition a nested auction payment on an active bid with zero or nonfinite win probability. Check nest scales and cost shocks.", call. = FALSE)
+  g <- as.integer(nests)
+  same <- outer(g, g, "==")
+  mass <- as.vector(tapply(shares, nests, sum))[g]
+  within <- drop((owner * same) %*% (shares / mass))
+  logRival <- log1p(-pmin(1, within))
+  partition <- .nested_bid_partition(owner)
+  if (partition) {
+    # Sum surviving shares directly near complete control of a nest.
+    rival <- drop(((1 - owner) * same) %*% shares) / mass
+    large <- within > .5
+    logRival[large] <- log(rival[large])
+  }
+  # Portfolio average is exact for one nest or flat Logit. Retain the
+  # historical weighted approximation for non-partition ownership.
+  loss <- -expm1(sigma[g] * logRival)
+  lost <- drop(owner %*% (loss * mass / rowSums(owner * same)))
+  markup <- -log1p(-lost) / drop(owner %*% shares)
+  if (!partition || all(sigma == 1)) return(markup)
+
+  cross <- rowSums(owner * !same) > 0
+  for (ii in split(which(cross), max.col(owner, ties.method = "first")[cross])) {
+    first <- ii[!duplicated(g[ii])]
+    if (all(rival[first] == 0 | sigma[g[first]] == 1)) next
+    gap <- .nested_bid_gap(mass[first], rival[first], sigma[g[first]])
+    markup[ii] <- gap[match(g[ii], g[first])]
+  }
+  markup
+}
+
 #' @rdname Margins-Methods
 #' @export
 setMethod(
@@ -649,7 +714,8 @@ setMethod(
 
     if (pre) {
       owner <- object@ownerPre
-      subset <- rep(TRUE, nprods)
+      subset <- attr(object, "antitrust_subset_pre", exact = TRUE)
+      if (is.null(subset)) subset <- rep(TRUE, nprods)
       prices <- object@pricePre
     } else {
       owner <- object@ownerPost
@@ -658,36 +724,14 @@ setMethod(
     }
 
 
-    nests <- object@nests
-    nests <- droplevels(nests[subset])
-    nestMat <- outer(as.integer(nests), as.integer(nests), "==")
-
-    margins <- rep(NA, nprods)
-
-
+    nests <- droplevels(object@nests[subset])
     owner <- owner[subset, subset, drop = FALSE]
-
-
-    alpha <- object@slopes$alpha
-    sigma <- object@slopes$sigma
-
-    shares <- calcShares(object, pre = pre, revenue = FALSE)
-
-    shares <- shares[subset]
-
-    sharesAcross <- as.vector(tapply(shares, nests, sum))[nests]
-    sharesIn <- shares / sharesAcross
-
-    firmShares <- drop(owner %*% shares)
-
+    sigma <- object@slopes$sigma[levels(nests)]
+    shares <- calcShares(object, pre = pre, revenue = FALSE)[subset]
     .require_uniform_auction_retention(object, pre, subset)
-    dupCnt <- rowSums(owner * nestMat) # only include the values in a given nest once
-
-    within <- drop((owner * nestMat) %*% sharesIn)
-    loss <- -expm1(sigma[levels(nests)][nests] * log1p(-pmin(1, within)))
-    lost <- drop(owner %*% (loss * sharesAcross / dupCnt))
-    margins[subset] <- output * log1p(-lost) / (alpha * firmShares)
-
+    margins <- rep(NA_real_, nprods)
+    margins[subset] <- -output * .nested_bid_markup(shares, nests, owner, sigma) /
+      object@slopes$alpha
 
     if (exAnte) {
       margins[subset] <- margins[subset] * shares

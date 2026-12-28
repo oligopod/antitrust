@@ -644,6 +644,25 @@ setMethod(
 )
 
 
+.nested_auction_index <- function(meanval, nests, sigma, subset, logOutside) {
+  # Center active scores before dividing by narrow nest scales.
+  # An exited nest contributes zero mass to the denominator.
+  shares <- rep(NA_real_, length(meanval))
+  if (!any(subset)) return(list(shares = shares, logSum = logOutside))
+  g <- droplevels(nests[subset])
+  scale <- sigma[levels(g)]
+  value <- meanval[subset]
+  peak <- as.vector(tapply(value, g, max))
+  weight <- exp((value - peak[g]) / scale[g])
+  total <- as.vector(tapply(weight, g, sum))
+  logMass <- peak + scale * log(total)
+  shift <- max(logOutside, logMass)
+  mass <- exp(logMass - shift)
+  denom <- exp(logOutside - shift) + sum(mass)
+  shares[subset] <- weight / total[g] * mass[g] / denom
+  list(shares = shares, logSum = shift + log(denom))
+}
+
 #' @rdname Output-Methods
 #' @export
 setMethod(
@@ -655,7 +674,8 @@ setMethod(
       .auction_effective_cost_delta(object)
 
     if (pre) {
-      subset <- rep(TRUE, nprods)
+      subset <- attr(object, "antitrust_subset_pre", exact = TRUE)
+      if (is.null(subset)) subset <- rep(TRUE, nprods)
     } else {
       subset <- object@subset
     }
@@ -687,17 +707,7 @@ setMethod(
     }
 
 
-    sharesBetween <- sharesWithin <- ifelse(subset, exp(meanval / sigma[nests]), NA)
-    sharesBetween <- as.vector(tapply(sharesBetween, nests, sum, na.rm = TRUE))
-    sharesWithin <- sharesWithin / sharesBetween[nests]
-
-
-    sharesBetween <- sharesBetween^sigma
-    sharesBetween <- sharesBetween / (outVal + sum(sharesBetween, na.rm = TRUE))
-    sharesBetween <- sharesBetween[nests]
-
-    shares <- sharesWithin * sharesBetween
-
+    shares <- .nested_auction_index(meanval, nests, sigma, subset, log(outVal))$shares
 
     if (revenue) {
       res <- rep(NA, nprods)

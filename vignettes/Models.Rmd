@@ -771,6 +771,17 @@ followers will respond to its commitment, while each follower treats the
 leader's output as given. Changing which firm moves first can therefore
 change prices without any change in ownership.
 
+Checking only small changes in the leader's output can miss a profitable
+move. For example, let price be $14-Q$, unit costs be 2 and capacities
+be 7 for the leader and 3.25 for one follower. At leader output 6 the
+follower supplies 3 and leader profit is 18. At 4.375 the follower hits
+capacity and leader profit rises to 19.140625. In one linear market with
+one leader, independent plants and built-in constant or increasing marginal
+costs, the solver compares these alternatives across all follower entry
+and capacity thresholds. For input markets the comparison applies with
+constant marginal values. Look for `leader_deviation` in `checkEquilibrium()`
+to see whether this calculation was available.
+
 Monopolistic competition provides a useful benchmark for how much of the
 predicted price increase comes from common ownership. Each product is priced
 independently, taking the aggregate demand index as given. This yields the
@@ -948,6 +959,17 @@ supply conditional margins in units of price and cost changes in levels.
 The CES auction constructors take proportional margins and proportional cost
 changes. Observed-data BLP auction calibration also uses proportional
 margins. [@asker2008; @miller2014]
+
+With nested Logit a supplier may offer products in several nests.
+Conditional on one product winning, the expected gap to the best rival
+can differ from the gap conditional on a product in another nest winning.
+To calculate the gap for a bid, reduce all scores from its supplier by
+the same amount. The bid still wins precisely when it originally won
+and beat its best independent rival by more than that amount. Integrating
+this win probability over nonnegative reductions and dividing by the
+original win share gives the bid's conditional margin. The sum of these
+margins weighted by win shares gives the supplier's expected rent per
+opportunity. This calculation requires disjoint supplier portfolios.
 
 In the four-bidder example of @miller2014, only bidder 2's cost is
 known. Its conditional margin is $154{,}000 - 101{,}000 = 53{,}000$ dollars.

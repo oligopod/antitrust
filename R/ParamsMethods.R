@@ -1584,16 +1584,11 @@ setMethod(
     }
 
     nestMat <- outer(as.integer(nests), as.integer(nests), "==")
-    dupCnt <- rowSums(ownerPre * nestMat)
     sharesBetween <- as.vector(tapply(shares, nests, sum)[nests])
     sharesNests <- shares / sharesBetween
-    ownerShares <- drop(ownerPre %*% shares)
-    within <- drop((ownerPre * nestMat) %*% sharesNests)
     shape <- function(x) {
       sigma <- rep(1, length(nestCnt))
       sigma[!isSingletonNest] <- x
-      loss <- -expm1(sigma[nests] * log1p(-pmin(1, within)))
-      lost <- drop(ownerPre %*% (loss * sharesBetween / dupCnt))
       # The common price and slope factors cancel in diversion ratios.
       inv <- 1 / sigma[nests]
       elasticity <- -(1 + (inv - 1) * nestMat / sharesBetween) * shares
@@ -1601,7 +1596,7 @@ setMethod(
       predicted <- -elasticity / diag(elasticity) * tcrossprod(1 / shares, shares)
       diag(predicted) <- -1
       observed <- !is.na(diversion)
-      list(markup = -log1p(-lost) / ownerShares,
+      list(markup = .nested_bid_markup(shares, nests, ownerPre, sigma),
            diversion = (diversion - predicted)[observed])
     }
     n <- if (object@constraint) 1L else sum(!isSingletonNest)

@@ -99,8 +99,15 @@
 #' The solver constrains quantities to be nonnegative and each plant's
 #' total output to stay within capacity. A binding capacity can leave
 #' marginal revenue above physical marginal cost. Use
-#' \code{\link{checkEquilibrium}} to inspect the local conditions. A solution
-#' need not be globally optimal across different follower regimes.
+#' \code{\link{checkEquilibrium}} to inspect the solution.
+#'
+#' With one linear market, one leader and independently owned plants,
+#' the solver compares leader profits across follower entry and capacity
+#' thresholds. This calculation uses the built-in constant or increasing
+#' linear marginal costs for outputs, or constant marginal values for
+#' inputs. The leader and at least one follower must be active. Other
+#' specifications use local conditions and may miss profitable deviations
+#' across thresholds.
 #' @return \code{cournot} returns an instance of class \code{\linkS4class{Cournot}}.
 #' \code{stackelberg} returns an instance of class \code{\linkS4class{Stackelberg}}.
 #' @author Charles Taragin \email{ctaragin+antitrustr@gmail.com}

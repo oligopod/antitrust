@@ -29,6 +29,10 @@
 #'   Positive CV represents a consumer loss in an ordinary output price
 #'   game. The second-score Logit auction also
 #'   accounts for changes in expected payments through supplier margins.
+#'   In nested second-score auctions, compensation equals the decline in
+#'   expected best score plus the change in expected winner rent. A positive
+#'   value represents a loss to the non-bidding side. A common cost change
+#'   can shift welfare even when all win probabilities are unchanged.
 #'
 #'   CES and nested CES require the outside expenditure share to be
 #'   identified by the fit. For posted output prices, CV equals total
@@ -341,8 +345,6 @@ setMethod(
     meanvalPre <- .state_meanval(object, TRUE)
     idx <- object@normIndex
     subset <- object@subset
-    output <- object@output
-    outSign <- ifelse(output, -1, 1)
 
     mcDelta <- .auction_effective_cost_delta(object)
 
@@ -359,6 +361,8 @@ setMethod(
 
     pre_model <- object
     pre_model@slopes$meanval <- meanvalPre
+    if (methods::is(object, "Auction2ndLogitNests"))
+      attr(pre_model, "antitrust_subset_pre") <- subsetPre
     if (any(!subsetPre)) {
       pre_model@slopes$meanval[!subsetPre] <- -Inf
       pre_model@ownerPre[!subsetPre, ] <- 0
@@ -368,19 +372,31 @@ setMethod(
     marginPre <- calcMargins(pre_model, pre = TRUE, exAnte = TRUE)
     marginPost <- calcMargins(object, pre = FALSE, exAnte = TRUE)
 
-    ## Add the elimination of first best option
-    VPre <- sum(exp(meanvalPre[subsetPre]), na.rm = TRUE) + outVal
-    VPost <- sum(exp(meanvalPost[subset]), na.rm = TRUE) + outVal
-
-
-    result <- outSign * log(VPost / VPre) / alpha
-    result <- result + outSign * (sum(marginPost, na.rm = TRUE) - sum(marginPre, na.rm = TRUE))
+    if (methods::is(object, "Auction2ndLogitNests")) {
+      # A common score shift cancels in win shares but changes welfare.
+      # Use the same monetary origin in both states, including when an
+      # inside reference product changes cost or leaves the auction.
+      index <- function(v, active, outside) {
+        .nested_auction_index(v, object@nests, object@slopes$sigma,
+                              active, outside)$logSum
+      }
+      before <- index(meanvalPre, subsetPre, if (is.na(idx)) 0 else -Inf)
+      after <- index(object@slopes$meanval + alpha * mcDelta, subset,
+                     if (is.na(idx)) alpha * mcDeltaOut else -Inf)
+      # The non-bidding side receives the best score less the winner's rent.
+      result <- (before - after) / abs(alpha)
+    } else {
+      VPre <- sum(exp(meanvalPre[subsetPre]), na.rm = TRUE) + outVal
+      VPost <- sum(exp(meanvalPost[subset]), na.rm = TRUE) + outVal
+      result <- log(VPost / VPre) / alpha
+    }
+    result <- result + (sum(marginPost, na.rm = TRUE) - sum(marginPre, na.rm = TRUE))
 
     if (!is.na(mktSize)) {
       result <- mktSize * result
     }
 
-    return(outSign * result)
+    return(result)
   }
 )
 
