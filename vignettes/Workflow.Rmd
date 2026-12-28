@@ -215,8 +215,9 @@ abline(h = 0, col = "grey65")
 
 To find the saving that restores B's price, search between 25% and 40%,
 where the simulated price change for B switches sign. For comparison,
-`cmcr()` computes the joint marginal cost reductions that keep the original
-price vector optimal under the new ownership.
+`cmcr()` computes the joint marginal cost reductions that restore the
+Bertrand first-order conditions at the original prices under the new
+ownership. We can apply both reductions and solve again to check the result.
 
 ```{r efficiency-break-even}
 merger_with_saving <- function(saving) {
@@ -231,15 +232,23 @@ restored_B <- merger_with_saving(saving_for_B)
 round(c(saving_pct = 100 * saving_for_B,
         A_price_change_pct = 100 * calcPriceDelta(restored_B)[1],
         consumer_compensation = CV(restored_B)), 2)
-round(cmcr(merged, rel = "cost"), 2)
+cuts <- cmcr(merged, rel = "cost")
+round(cuts, 2)
+restored_all <- simulate(fit, counterfactual(
+  ownership = merged_owners, costs = -cuts / 100
+))
+stopifnot(max(abs(calcPrices(restored_all, pre = FALSE) - prices)) < 1e-6,
+          all(checkEquilibrium(restored_all, level = "full")$status == "pass"))
 ```
 
 - **B's price.** A 30.3% saving on B returns its price to 2.20.
   A's price is still 16.5% above its original level.
 - **All prices.** The CMCR calls for marginal cost
-  reductions of 46.4% on A and 44.2% on B, applied jointly. To use the
-  cost-relative CMCR as a cost shock in this model, divide the percentages
-  by 100 and change their signs.
+  reductions of 46.4% on A and 44.2% on B, applied jointly. The cost
+  shocks use the unrounded percentages divided by 100 with signs reversed.
+  The solver recovers all three original prices. Each firm's profit passes
+  the local gradient and curvature checks. Global optimality and uniqueness
+  would require separate arguments.
 - **Consumer welfare when B's price is restored.** At the 30.3% saving,
   consumers still require 12.58 in compensation. Making consumers whole
   would require compensation to fall to zero.
