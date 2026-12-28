@@ -96,6 +96,9 @@ Calculate the price implied by the model in the requested
   \code{NA} level. For signed input-market rates, price differences in
   levels remain interpretable even when proportional changes cannot be
   calculated.
+  Unconstrained output Bertrand models with Logit or CES demand reject
+  sole ownership of all active products without an outside good, including
+  when rivals exit. In this case prices have no finite interior solution.
 
 Pass an \code{\linkS4class{AntitrustFit}} to evaluate the
   baseline with the underlying model's usual options. For post-merger
