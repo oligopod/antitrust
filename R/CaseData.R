@@ -521,7 +521,8 @@
 #' treats the unreported share as a single product and assumes equal prices
 #' of one, an outside share of 0.2 and a price coefficient of -4. For the
 #' investment scenario it assumes Altria weights JLI's profits by 0.35 and
-#' JLI places zero weight on Altria's profits.
+#' the original JLI owners retain 0.65 of JLI's profits and no interest in
+#' Altria's profits.
 #'
 #' The example reports compensating variation per potential buyer in
 #' normalized units. Reproducing the expert's annual dollar loss would also
@@ -553,7 +554,9 @@
 #'   ownerPre = firms, labels = firms, priceOutside = 0,
 #'   parameters = list(alpha = -4, meanval = log(inside / 0.2) + 4))
 #' stake <- diag(length(firms))
-#' stake[match("Altria", firms), match("JLI", firms)] <- 0.35
+#' jli <- match("JLI", firms)
+#' stake[match("Altria", firms), jli] <- 0.35
+#' stake[jli, jli] <- 0.65
 #' minority <- simulate(fit, counterfactual(ownership = stake))
 #' withdrawal <- simulate(fit, counterfactual(exit = "Altria"))
 #' c(stakeOnly = CV(minority), exitOnly = CV(withdrawal))
