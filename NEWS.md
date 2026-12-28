@@ -1,3 +1,10 @@
+# antitrust 1.0.1.9023
+
+- Reject ownership vectors and matrices that do not match the number of
+  products or plants. Partial transfers by name remain supported.
+- Warn when a proportional output cost cut exceeds 100 percent. A 5 percent
+  reduction is entered as `-0.05`.
+
 # antitrust 1.0.1.9022
 
 - Compare Stackelberg leader profits across follower entry and capacity

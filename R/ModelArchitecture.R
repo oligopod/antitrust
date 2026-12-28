@@ -980,7 +980,7 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     result <- .model_simulate_step(
         fit, model,
         ownerPost = .resolve_step_ownership(model, changes$ownership),
-        mcDelta = delta, exit = changes$exit,
+        mcDelta = delta, step_costs = changes$costs, exit = changes$exit,
         capacitiesPost = changes$capacity, bargpowerPost = changes$bargaining,
         revenueRetentionPost = revenueRetentionPost,
         solver = solver, isMax = isMax, dots = dots
@@ -997,7 +997,8 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
                                  exit = NULL, subset = NULL, priceStart = NULL,
                                  capacitiesPost = NULL, bargpowerPost = NULL,
                                  revenueRetentionPost = NULL,
-                                 solver = NULL, isMax = FALSE, dots = list()) {
+                                 solver = NULL, isMax = FALSE, dots = list(),
+                                 step_costs = mcDelta) {
     if (is.null(ownerPost)) ownerPost <- model@ownerPre
     owner_ids <- if (!is.matrix(ownerPost)) {
         as.character(ownerPost)
@@ -1030,6 +1031,13 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     }
     if (!is.logical(subset) || length(subset) != nprods || !any(subset)) {
         stop("'subset' must be a logical vector the same length as the fitted prices with at least one TRUE value.")
+    }
+    # Check the submitted step, not its compounded history. Input markets
+    # change marginal value, and second-score Logit shocks are in levels.
+    if (any(step_costs < -1, na.rm = TRUE) && isTRUE(model@output) &&
+        !methods::is(model, "Auction2ndCap") && .cost_state_mode(model) == "multiplicative") {
+        warning("A marginal cost reduction above 100% reverses the sign of nonzero costs. ",
+                "Use -0.05 for a 5% reduction.")
     }
     if (any(mcDelta > 0, na.rm = TRUE)) {
         warning("positive values of 'mcDelta' imply an INCREASE in marginal costs")
