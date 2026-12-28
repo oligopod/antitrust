@@ -26,3 +26,26 @@ test_that("proportional cost cuts distinguish zero costs from a sign reversal", 
     expect_no_warning(level <- simulate(auction, counterfactual(costs = c(Prod1 = -1.1))))
     expect_equal(unname(calcMC(level, pre = FALSE)[1] - calcMC(level)[1]), -1.1)
 })
+
+test_that("a missing firm cannot erase own profit or pool unrelated brands", {
+    fit <- with(beer, calibrate("logit", "bertrand", prices = prices,
+        shares = shares, margins = margins, ownerPre = ownerPre,
+        labels = product, insideSize = 100))
+    # NA used to give the last active product zero own weight, and the
+    # two invalid repeated IDs assigned both unrelated brands to one firm.
+    for (ids in list(c(1, 1, 2, 2, 3, NA), c(1, 1, 2, 2, Inf, Inf),
+                     c("A", "A", "B", "B", "\u00a0", "\u00a0"),
+                     factor(c("A", "A", "B", "B", "", "")))) {
+        expect_error(simulate(fit, counterfactual(ownership = ids)), "valid firm")
+    }
+    expect_error(simulate(fit, ownerPost = c(1, 1, 2, 2, 3, NaN)), "valid firm")
+    expect_error(simulate(fit, counterfactual(ownership = c(BUD = "  "))), "valid firm")
+    expect_error(with(beer, calibrate("logit", "bertrand", prices = prices,
+        shares = shares, margins = margins, ownerPre = replace(ownerPre, 6, NA),
+        labels = product, insideSize = 100)), "valid firm")
+
+    # Exit belongs in the active set. The inactive product keeps its ID.
+    deal <- simulate(fit, counterfactual(ownership = factor(beer$ownerPost), exit = "OTHER-REG"))
+    expect_equal(ownerToMatrix(deal, FALSE), 1 * outer(beer$ownerPost, beer$ownerPost, "=="))
+    expect_true(is.na(calcPrices(deal, FALSE)[6]))
+})

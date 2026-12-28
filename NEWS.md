@@ -1,3 +1,11 @@
+# antitrust 1.0.1.9026
+
+- Reject missing, blank and nonfinite owner IDs before assigning products
+  to firms. Use `exit` to remove a product while preserving its owner ID.
+- Reject closed Bertrand monopolies when ALM estimates a zero outside share.
+  With a positive outside share and one CES owner, use the standard price
+  solver to avoid aggregate solutions that violate optimality.
+
 # antitrust 1.0.1.9025
 
 - Report flat CES margin and market elasticity discrepancies in their
