@@ -28,6 +28,21 @@
     foc
 }
 
+test_that("simultaneous entry resolves named costs and ownership before the first solve", {
+    fit <- .seq_fit()
+    proposal <- counterfactual(entry = entrant("E1", meanval = .5, cost = 1.25),
+                               ownership = c(E1 = "A"), costs = c(E1 = -.20, Prod2 = -.05))
+    direct <- simulate(fit, proposal)
+    path <- simulate(fit, add_step(proposal, costs = c(E1 = -.10)))
+    for (result in list(direct, result_at(path, 1L))) {
+        expect_equal(result@mcPost[[4L]], 1, tolerance = 1e-9)
+        expect_equal(result@mcPost[[2L]], fit@model@mcPre[[2L]] * .95, tolerance = 1e-9)
+        expect_equal(result@ownerPost[1, 4], 1)
+        expect_lt(max(abs(.independent_logit_foc(result))), 1e-6)
+    }
+    expect_equal(final_result(path)@mcPost[[4L]], .90, tolerance = 1e-9)
+})
+
 test_that("named ownership follows real firm IDs after savings and entry", {
     fit <- .seq_fit()
     saving <- counterfactual(costs = c(Prod2 = -.10), label = "Saving")

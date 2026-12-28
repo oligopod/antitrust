@@ -958,6 +958,36 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     step_shock
 }
 
+# Interpret a structured step in the current market. Entry must precede
+# resolution of named shocks, which can refer to the new products.
+.model_counterfactual_step <- function(fit, model, step, solver, isMax,
+                                       dots = list(), revenueRetentionPost = NULL,
+                                       path = FALSE, cumulative_costs = NULL) {
+    step <- resolve_product_combination(model, step)
+    changes <- step@changes
+    baseline <- if (path && any(c("entry", "quality", "combine") %in% names(changes))) model
+    model <- .apply_step_environment(model, step)
+    if (!is.null(changes$leader)) dots$isLeaderPost <- changes$leader
+    if (!is.null(changes$products)) dots$productsPost <- changes$products
+    delta <- .resolve_step_costs(model, changes$costs)
+    delta <- .merge_entry_cost_deltas(model, changes$entry, delta)
+    if (path) {
+        # Preserve the path's compounding convention even on its first step.
+        mode <- .cost_state(model)$mode
+        if (is.null(mode)) mode <- "multiplicative"
+        delta <- .compound_costs(cumulative_costs, delta, mode = mode)
+    }
+    result <- .model_simulate_step(
+        fit, model,
+        ownerPost = .resolve_step_ownership(model, changes$ownership),
+        mcDelta = delta, exit = changes$exit,
+        capacitiesPost = changes$capacity, bargpowerPost = changes$bargaining,
+        revenueRetentionPost = revenueRetentionPost,
+        solver = solver, isMax = isMax, dots = dots
+    )
+    list(result = result, step = step, baseline = baseline, cumulative_costs = delta)
+}
+
 ## Solve one equilibrium: apply ownership/cost/capacity/bargaining/exit
 ## changes to the (already environment-adjusted) `model` and return the
 ## legacy S4 result.  This is the extracted core of the original one-step
@@ -1054,8 +1084,6 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         model@priceStart <- priceStart
     }
     if (methods::is(model, "Stackelberg")) {
-        scenario_fields <- c("isLeaderPost", "productsPost", "mcfunPost",
-                             "vcfunPost", "dmcfunPost")
         if (is.null(dots$isLeaderPost)) {
             model@isLeaderPost <- model@isLeaderPre
         } else {
@@ -1074,6 +1102,12 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
             model@dmcfunPost <- dots$dmcfunPost
         }
     }
+    .model_solve_equilibrium(fit, model, subset, solver, isMax, dots)
+}
+
+# Solver dispatch operates on a fully specified post-change market. Preserve
+# the family-specific argument conventions and legacy result slots.
+.model_solve_equilibrium <- function(fit, model, subset, solver, isMax, dots) {
     if (methods::is(model, "Auction2ndCap")) {
         if (!is.null(solver)) {
             stop("The capacity-constrained auction uses its existing equilibrium methods; 'solver' cannot be overridden.")
@@ -1253,38 +1287,16 @@ setMethod("simulate_steps", "AntitrustFit", function(object, last_result, steps,
     cumulative_costs <- initial_costs
     results <- vector("list", length(steps))
     for (i in seq_along(steps)) {
-        step <- resolve_product_combination(state, steps[[i]])
-        baseline <- if (any(c("entry", "quality", "combine") %in% names(step@changes))) state
-        state <- .apply_step_environment(state, step)
-        changes <- step@changes
-        step_shock <- .resolve_step_costs(state, changes$costs)
-        step_shock <- .merge_entry_cost_deltas(
-            state, changes$entry, step_shock
+        solved <- .model_counterfactual_step(
+            fit, state, steps[[i]], solver, isMax,
+            path = TRUE, cumulative_costs = cumulative_costs
         )
-        state_cost <- .cost_state(state)
-        cost_mode <- if (!is.null(state_cost) && !is.null(state_cost$mode)) {
-            state_cost$mode
-        } else {
-            "multiplicative"
+        cumulative_costs <- solved$cumulative_costs
+        results[[i]] <- solved$result
+        if (!is.null(solved$baseline)) {
+            attr(results[[i]], "equilibrium_baseline") <- solved$baseline
         }
-        cumulative_costs <- .compound_costs(
-            cumulative_costs, step_shock, mode = cost_mode
-        )
-        dots <- list()
-        if (!is.null(changes$leader)) dots$isLeaderPost <- changes$leader
-        if (!is.null(changes$products)) dots$productsPost <- changes$products
-        result <- .model_simulate_step(
-            fit, state,
-            ownerPost = .resolve_step_ownership(state, changes$ownership),
-            mcDelta = cumulative_costs,
-            exit = changes$exit,
-            capacitiesPost = changes$capacity,
-            bargpowerPost = changes$bargaining,
-            solver = solver, isMax = isMax, dots = dots
-        )
-        results[[i]] <- result
-        if (!is.null(baseline)) attr(results[[i]], "equilibrium_baseline") <- baseline
-        state <- .promote_post_to_pre(result, step)
+        state <- .promote_post_to_pre(solved$result, solved$step)
     }
     out <- list(results = results, cumulative_costs = cumulative_costs)
     if (!is.null(solver)) out$solver <- solver
@@ -1597,26 +1609,10 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
             return(result)
         }
 
-        step <- resolve_product_combination(model, cf@steps[[1L]])
-        model <- .apply_step_environment(model, step)
-        changes <- step@changes
-        if (!is.null(changes$leader)) dots$isLeaderPost <- changes$leader
-        if (!is.null(changes$products)) dots$productsPost <- changes$products
-        step_mc_delta <- .resolve_step_costs(model, changes$costs)
-        step_mc_delta <- .merge_entry_cost_deltas(
-            model, changes$entry, step_mc_delta
-        )
-        result <- .model_simulate_step(
-            fit, model,
-            ownerPost = .resolve_step_ownership(model, changes$ownership),
-            mcDelta = step_mc_delta,
-            exit = changes$exit,
-            priceStart = if (!missing(priceStart)) priceStart,
-            capacitiesPost = changes$capacity,
-            bargpowerPost = changes$bargaining,
-            revenueRetentionPost = revenueRetentionPost,
-            solver = solver, isMax = isMax, dots = dots
-        )
+        result <- .model_counterfactual_step(
+            fit, model, cf@steps[[1L]], solver, isMax,
+            dots = dots, revenueRetentionPost = revenueRetentionPost
+        )$result
         .antitrust_check_simulated_rates(result, price_domain)
         return(.counterfactual_attach(result, fit, cf))
     }
