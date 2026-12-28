@@ -16,7 +16,7 @@ source(testthat::test_path("fixtures", "synthetic-fixtures.R"))
 qa_classify_warning <- function(message) {
     patterns <- c(
         "solver-nonconvergence" = "nonlinear solver.*(not|may not|did not).*converg|may not have successfully converged",
-        "calibration-fit" = "optimizer may not have found a good solution|optimizer may not have successfully|Calibration routine may not have converged",
+        "calibration-fit" = "CES calibration fit|optimizer may not have found a good solution|optimizer may not have successfully|Calibration routine may not have converged",
         "boundary-normalization" = "outside share is close to|Normalizing relative to largest good",
         "second-order-condition" = "Hessian.*(positive definite|maximize profits)",
         "unidentified-nest" = "nest.*(not identified|singleton)",

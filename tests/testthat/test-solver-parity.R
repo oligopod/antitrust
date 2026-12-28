@@ -109,12 +109,15 @@ test_that("Speed-Nocke-Schutz Logit AG regression retains constructor parity", {
 test_that("Speed-Nocke-Schutz bargaining CES AG regression remains finite", {
     qa_skip_if_not_nightly()
   # Preserve the original regression inputs. No common elasticity fits
-  # both margins exactly at the default bargaining power.
-  expect_warning(fit <- bargaining.ces(
+  # both margins exactly, but the RMSE is below one percentage point.
+  expect_no_warning(fit <- bargaining.ces(
     prices = c(1.0, 1.0), shares = c(0.66, 0.34),
     margins = c(0.30, 0.20), ownerPre = c("A", "B"),
     ownerPost = c("A", "A"), solver = "ag"
-  ), "calcSlopes.*optimizer may not have found a good solution")
+  ))
+  rmse <- sqrt(mean((calcMargins(fit) - fit@margins)^2))
+  expect_gt(rmse, 0)
+  expect_lt(rmse, .01)
 
   expect_true(all(calcPriceDelta(fit) > 0))
 })

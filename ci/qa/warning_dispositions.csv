@@ -1,6 +1,6 @@
 pattern,class,disposition
 "solver.*(not|may not|did not).*converg|may not have successfully converged",solver-nonconvergence,recorded-review
-"optimizer may not have found a good solution|optimizer may not have successfully|Calibration routine may not have converged",calibration-fit,recorded-review
+"CES calibration fit|optimizer may not have found a good solution|optimizer may not have successfully|Calibration routine may not have converged",calibration-fit,recorded-review
 "outside share is close to|Normalizing relative to largest good",boundary-normalization,recorded-review
 "Hessian.*(positive definite|maximize profits)",second-order-condition,recorded-review
 "nest.*(not identified|singleton)",unidentified-nest,recorded-review
