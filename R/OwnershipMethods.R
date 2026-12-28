@@ -63,18 +63,18 @@ setMethod(
   definition=function(object,pre=TRUE){
 
 
-    ## transform ownerPre/ownerPost vector into matrix, when applicable
-
-    if(pre) {thisOwner <- object@ownerPre}
-    else{         thisOwner <- object@ownerPost}
-
-
-
-    if(is.vector(thisOwner) || is.factor(thisOwner)){
-
-      if(is.list(object@labels)){nprod <- length(object@labels[[1]])}
-      else{nprod <- length(object@labels)}
-
+    thisOwner <- if (pre) object@ownerPre else object@ownerPost
+    # General Cournot uses plants, not markets, as ownership units.
+    nprod <- if (is.list(object@labels)) length(object@labels[[1]]) else length(object@labels)
+    if (is.matrix(thisOwner)) {
+      if (any(dim(thisOwner) != nprod))
+        stop("'ownership' matrix must be ", nprod, " x ", nprod,
+             "; got ", nrow(thisOwner), " x ", ncol(thisOwner))
+    } else if (is.vector(thisOwner) || is.factor(thisOwner)) {
+      # Logical row/column indices otherwise silently recycle short vectors.
+      if (length(thisOwner) != nprod)
+        stop("'ownership' must supply one owner per product or plant (expected ",
+             nprod, ", got ", length(thisOwner), "). Use named updates in counterfactual() for partial transfers.")
       owners <- as.numeric(factor(thisOwner, levels= unique(thisOwner)))
       thisOwner <- matrix(0,ncol=nprod,nrow=nprod)
 

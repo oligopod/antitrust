@@ -221,7 +221,8 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 #'   When appending an existing proposal, a label can override the label of
 #'   a single appended step.
 #' @param ownership Firm labels or an ownership matrix describing ownership
-#'   after this step. In antitrust models, a named vector changes only the
+#'   after this step. Supply one firm label per product or plant, including
+#'   inactive ones. In antitrust models, a named vector changes only the
 #'   specified active products or plants, using their labels as names. When
 #'   full ownership was supplied only as a matrix, each firm's identifier is
 #'   the label of its first product or plant. Use a full matrix for
@@ -247,6 +248,7 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 #'   source labels with " + ". Prices are solved jointly after replacement.
 #' @param costs Changes in marginal cost since the start of the step.
 #'   In most models \code{-0.10} reduces marginal cost by 10 percent.
+#'   In output markets, proportional cuts above 100 percent trigger a warning.
 #'   Supply one change per product, or per plant in general Cournot and
 #'   Stackelberg models. Second-score Logit uses additive changes in
 #'   currency per unit. In the capacity-based second-price auction this
