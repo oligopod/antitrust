@@ -183,6 +183,16 @@ test_that("capacity Logit input rates satisfy level FOCs and capacity bounds", {
   expect_true(all(binding_quantities <= binding@capacitiesPost + 1e-6))
   expect_lt(max(abs(binding_foc[!at_capacity])), 1e-6)
   expect_true(all(binding_foc[at_capacity] <= 1e-6))
+  markdown <- binding@mcPost - binding@pricePost
+  expect_equal(calcMargins(binding, FALSE, level = TRUE), unname(markdown))
+  expect_equal(calcMargins(binding, FALSE), unname(markdown / binding@pricePost))
+  expect_equal(calcProducerSurplus(binding, FALSE), markdown * binding_quantities)
+
+  zero_post <- binding
+  zero_post@pricePost[1] <- 0
+  expect_equal(calcMargins(zero_post, FALSE, level = TRUE)[1], unname(zero_post@mcPost[1]))
+  expect_identical(calcMargins(zero_post, FALSE)[1], NA_real_)
+
   initial_path <- simulate(fit,
     add_step(counterfactual(ownership = c("A", "B", "C")),
              costs = rep(0, 3)))

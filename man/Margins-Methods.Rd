@@ -105,6 +105,11 @@ For ordinary output markets, a level margin is price less
   retention; see \code{\link{calcMC}}. Calibration can imply margins
   different from the observed moments. Compare like units when checking
   the fit.
+  For \code{LogitCap}, binding products use supplied margins in the
+  calibration baseline. Counterfactual margins use stored prices and
+  effective costs for all active products, including when a solved outcome
+  becomes the baseline for the next step. In those states, proportional
+  margins at a zero price and margins for inactive products are missing.
 
 Pass an \code{\linkS4class{AntitrustFit}} to evaluate the
   baseline with the underlying model's usual options. For post-merger
