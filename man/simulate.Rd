@@ -35,7 +35,10 @@ simulate(object, ...)
 \item{object}{An \code{AntitrustFit} returned by \code{\link{calibrate}}
 or \code{\link{specify}}, or a \code{CounterfactualPath} to resume from.}
 
-\item{...}{Additional arguments passed to the existing price solver.
+\item{...}{Named arguments accepted by the selected solver for a one-step
+simulation. Set \code{control.equ} at calibration for models that support it.
+Multi-step simulations and path continuations do not accept additional
+arguments through \code{...}.
 For Stackelberg fits, \code{isLeaderPost}, \code{productsPost},
 \code{mcfunPost}, \code{vcfunPost}, and \code{dmcfunPost} may be supplied as counterfactual
 structure; the remaining arguments are passed to the existing quantity

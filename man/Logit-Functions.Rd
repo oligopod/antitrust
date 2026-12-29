@@ -249,7 +249,9 @@ class-specific \code{\link{calcSlopes}} method.}
 uses \code{tol} and \code{maxit} for \code{nleqslv}, and the control
 list for the \code{BBsolve} fallback.}
 
-\item{labels}{Length-k labels, defaulting to \code{"Prod1"}, etc.}
+\item{labels}{Length-k labels, defaulting to \code{"Prod1"}, etc.
+Named vectors of prices, shares, and margins are matched by product
+using the rules in \code{\link{calibrate}}.}
 
 \item{solver}{In \code{logit}, \code{"nleqslv"} (default) uses the
 primary nonlinear FOC solver and fallback, while \code{"ag"} uses

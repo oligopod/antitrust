@@ -387,7 +387,7 @@ setMethod(
 
     if (pre) {
       prices <- object@pricePre
-      subset <- if (class(object)[1L] %in% .combination_classes)
+      subset <- if (class(object)[1L] %in% .combination_classes || methods::is(object, "LogitCap"))
         attr(object, "antitrust_subset_pre", exact = TRUE)
       if (is.null(subset)) subset <- rep(TRUE, nprod)
     } else {

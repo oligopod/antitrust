@@ -115,6 +115,14 @@ bargaining.logit <- function(prices, shares, margins,
                              control.equ,
                              labels = paste("Prod", 1:length(prices), sep = ""),
                              solver = c("nleqslv", "ag")) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   solver <- match.arg(solver)
 
   ## Create BargainingLogit  container to store relevant data
@@ -190,6 +198,15 @@ bargaining2nd.logit <- function(prices, shares, margins,
   if (missing(prices)) {
     prices <- rep(NA_integer_, length(shares))
   }
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   ## Create Auction2ndLogit  container to store relevant data
   result <- new("Bargaining2ndLogit",
     prices = prices, shares = shares,
@@ -253,6 +270,14 @@ bargaining.logit.alm <- function(prices, shares, margins,
                                  control.equ,
                                  labels = paste("Prod", 1:length(prices), sep = ""),
                                  mktElast = NA_real_) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   ## Create BargainingLogitALM  container to store relevant data
   result <- new("BargainingLogitALM",
     prices = prices, shares = shares,

@@ -56,10 +56,11 @@ These classes store the demand parameters, ownership and
 
 \item{\code{priceStart}}{A length-k vector of starting prices for the non-linear solver.}
 
-\item{\code{insideSize}}{A positive number equal to total pre-merger quantities (revenues for CES) for all products included in the simulation.}
+\item{\code{insideSize}}{Positive finite total pre-merger quantity (expenditure for
+CES) for the simulated products, or \code{NA} when the scale is unknown.}
 
-\item{\code{mktSize}}{A positive number equal to total quantities (revenues for CES) pre-merger for all products in the simulations
-as well as the outside good.}
+\item{\code{mktSize}}{Positive finite total pre-merger quantity (expenditure for
+CES) including the outside good, or \code{NA} when the scale is unknown.}
 
 \item{\code{capacitiesPre}}{A length k vector whose elements equal pre-merger product capacities. (LogitCap and LogitCapALM only)}
 

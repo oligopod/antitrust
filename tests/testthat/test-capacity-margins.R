@@ -65,3 +65,75 @@ test_that("a subsequent capacity step reports the previous outcome as its baseli
     expect_equal(calcProducerSurplus(final_result(resumed), TRUE),
                  calcProducerSurplus(second, FALSE))
 })
+
+test_that("capacity entry cannot displace baseline sales or profits before it occurs", {
+    x <- capacity_margin_fixture()
+    first_entry <- counterfactual(entry = entrant("E1", meanval = .5, cost = 1,
+                                                   capacity = 3), exit = "Prod4")
+    path <- simulate(x$fit, add_step(first_entry,
+        entry = entrant("E2", meanval = .7, cost = 1.1, capacity = 10)))
+    first <- result_at(path, 1L)
+    second <- result_at(path, 2L)
+
+    # Independently calculate demand and profits in each actual equilibrium.
+    baseline_quantity <- 100 * x$shares
+    baseline_markup <- c(.70 * x$prices[1], 1 / (1 - x$shares[-1]))
+    baseline_profit <- x$retention * baseline_markup * baseline_quantity
+    physical_cost <- c(x$retention * (x$prices - baseline_markup), 1, 1.1)
+    realized <- function(result, entrant_values) {
+        prices <- unname(result@pricePost)
+        i <- which(!is.na(prices))
+        weights <- exp(c(x$meanval, entrant_values)[i] - prices[i])
+        quantity <- numeric(length(prices))
+        quantity[i] <- 100 * weights / (1 + sum(weights))
+        revenue <- prices * quantity
+        unit_profit <- c(x$retention, 1, 1)[seq_along(prices)] * prices -
+            physical_cost[seq_along(prices)]
+        list(quantity = quantity, revenue = revenue, profit = quantity * unit_profit)
+    }
+    first_post <- realized(first, .5)
+    second_post <- realized(second, c(.5, .7))
+    expect_equal(first_post$quantity[5], 3, tolerance = 1e-7)
+    expect_gt(second_post$quantity[6], 0)
+
+    prior_results <- list(x$fit@model, first)
+    prior_quantities <- list(baseline_quantity, first_post$quantity)
+    prior_revenues <- list(x$prices * baseline_quantity, first_post$revenue)
+    prior_profits <- list(baseline_profit, first_post$profit)
+    for (j in 1:2) {
+        result <- result_at(path, j)
+        prior <- prior_results[[j]]
+        quantity <- prior_quantities[[j]]
+        revenue <- prior_revenues[[j]]
+        profit <- prior_profits[[j]]
+
+        expect_equal(calcShares(result), setNames(c(quantity / 100, 0), result@labels))
+        expect_equal(unname(calcShares(result, revenue = TRUE)),
+                     c(revenue / sum(revenue, na.rm = TRUE), 0))
+        expect_equal(unname(calcQuantities(result)), c(quantity, 0))
+        expect_equal(unname(calcRevenues(result)), c(revenue, 0))
+        expect_equal(unname(calcProducerSurplus(result)), c(profit, NA_real_))
+
+        for (read in list(calcShares, calcQuantities, calcRevenues, calcProducerSurplus)) {
+            expect_equal(read(result)[prior@labels], read(prior, pre = j == 1L))
+        }
+
+        # Use the actual prior basket for price incidence on continuing products.
+        old_prices <- if (j == 1L) x$prices else prior@pricePost
+        keep <- which(is.finite(old_prices) & is.finite(result@pricePost[seq_along(old_prices)]))
+        price_change <- result@pricePost[keep] - old_prices[keep]
+        expect_equal(calcPriceDelta(result, levels = TRUE, market = TRUE, index = "laspeyres"),
+                     weighted.mean(price_change, quantity[keep]))
+    }
+
+    for (j in 1:2) {
+        result <- result_at(path, j)
+        expected <- list(first_post, second_post)[[j]]
+        expect_equal(unname(calcQuantities(result, FALSE)), expected$quantity)
+        expect_equal(unname(calcRevenues(result, FALSE)), expected$revenue)
+        expect_equal(unname(calcProducerSurplus(result, FALSE)), expected$profit)
+    }
+    profits <- c(sum(baseline_profit), sum(first_post$profit, na.rm = TRUE),
+                 sum(second_post$profit, na.rm = TRUE))
+    expect_equal(summary(path)$ps_change, diff(profits))
+})

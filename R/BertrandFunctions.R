@@ -96,6 +96,13 @@ bertrand.alm <- function(
   labels = paste("Prod", 1:length(prices), sep = ""),
   ...
 ) {
+  aligned <- .align_observed_products(
+    list(prices = prices, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  margins <- aligned$margins
+
   demand <- match.arg(demand)
 
 

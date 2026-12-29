@@ -157,6 +157,14 @@ auction2nd.cap <- function(capacities, margins,prices,reserve=NA,shareInside=NA,
                            control.slopes,
                            labels=as.character(ownerPre),...
 ){
+  aligned <- .align_observed_products(
+    list(prices = prices, margins = margins),
+    if (!missing(labels)) labels,
+    default_labels = as.character(ownerPre)
+  )
+  prices <- aligned$prices
+  margins <- aligned$margins
+
 
 
   sellerCostCDF <- match.arg(sellerCostCDF)

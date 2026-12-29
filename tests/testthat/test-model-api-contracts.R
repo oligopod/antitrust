@@ -122,3 +122,45 @@ test_that("solver options cannot swallow an obsolete request for post-step price
     expect_error(calcPrices(result, preMerger = FALSE), "Use 'pre'")
     expect_lt(calcPrices(result, pre = FALSE)[1], calcPrices(result, pre = TRUE)[1])
 })
+
+test_that("calibration catches misspelled or unused model arguments", {
+    args <- list(prices = c(2, 2.2, 2.5), shares = c(.35, .25, .2),
+                 margins = c(.4, .35, .3), ownerPre = LETTERS[1:3])
+    calibrate_logit <- function(...) {
+        do.call(calibrate, c(list("logit", "bertrand"), args, list(...)))
+    }
+    expect_error(calibrate_logit(insidesize = 100, foo = 3), "insidesize.*foo")
+    expect_error(calibrate_logit(inside = 100), "'inside'")
+    expect_error(calibrate_logit(insideSize = 100, insideSize = 200), "unique")
+    expect_error(calibrate_logit(quantities = NULL, variant = "standard",
+                                 knownElast = NULL, mktElast = NULL,
+                                 s0 = NULL, revenueRetentionPre = NULL, 100),
+                 "nonempty names")
+    expect_error(do.call(calibrate, c(list("blp", "bertrand"), args,
+                                      list(s0 = .2, nNod = 4))), "'nNod'")
+    expect_error(do.call(calibrate, c(list("aids", "bertrand"), args,
+                                      list(mktElast = -2, method = 2))), "'method'")
+
+    fit <- calibrate_logit(insideSize = 100, method = 2,
+                           control.equ = list(tol = 1e-9, maxit = 99))
+    expect_equal(fit@model@insideSize, 100)
+    expect_equal(fit@model@control.equ$maxit, 99)
+})
+
+test_that("simulation catches arguments that cannot reach the selected solver", {
+    fit <- calibrate("logit", "bertrand", prices = c(2, 2.2, 2.5),
+                     shares = c(.35, .25, .2), margins = c(.4, .35, .3),
+                     ownerPre = LETTERS[1:3])
+    owners <- c("A", "A", "C")
+    cf <- counterfactual(ownership = owners)
+    path <- add_step(cf, costs = c(Prod2 = -.02))
+
+    expect_error(simulate(fit, owners, bogus = 1), "'bogus'")
+    expect_error(simulate(fit, cf, control.equ = list(maxit = 2)), "'control.equ'")
+    expect_error(simulate(fit, owners, solver = "ag", method = 2), "'method'")
+    expect_error(simulate(fit, path, bogus = 1), "'bogus'")
+    expect_error(simulate(fit, path, method = 2), "'method'")
+    expect_error(simulate(simulate(fit, path), cf, bogus = 1), "'bogus'")
+    expect_equal(calcPrices(simulate(fit, cf, method = 2), pre = FALSE),
+                 calcPrices(simulate(fit, owners), pre = FALSE))
+})

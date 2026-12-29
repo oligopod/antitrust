@@ -138,6 +138,15 @@ auction2nd.logit <- function(prices, shares, margins,
   if (missing(prices)) {
     prices <- rep(NA_integer_, length(shares))
   }
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   ## Create Auction2ndLogit  container to store relevant data
   result <- new("Auction2ndLogit",
     prices = prices, shares = shares,
@@ -199,6 +208,15 @@ auction2nd.logit.nests <- function(prices, shares, margins,
   if (missing(prices)) {
     prices <- rep(NA_integer_, length(shares))
   }
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
 
 
   if (missing(diversions)) {
@@ -293,6 +311,18 @@ auction2nd.logit.alm <- function(prices, shares, margins,
                                  output = TRUE,
                                  control.slopes,
                                  labels = paste("Prod", 1:length(prices), sep = "")) {
+  if (missing(prices)) {
+    prices <- rep(NA_integer_, length(shares))
+  }
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(parmsStart)) {
     parmsStart <- rep(.1, 2)
     nm <- which(!is.na(margins))[1]
@@ -300,9 +330,6 @@ auction2nd.logit.alm <- function(prices, shares, margins,
   }
 
 
-  if (missing(prices)) {
-    prices <- rep(NA_integer_, length(shares))
-  }
 
 
   ## Create Auction2ndLogitALM  container to store relevant data
