@@ -615,15 +615,20 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
 .calibration_solver_arguments <- function(entry, dots) {
     if (entry$calibrator == "linear") return(.constrained_optimizer_arguments())
     if (entry$calibrator == "auction2nd.cap") {
-        cdf <- dots[["sellerCostCDF"]]
-        if (is.null(cdf) || identical(cdf, "punif")) {
-            return(setdiff(.constrained_optimizer_arguments(), c("control", "method")))
+        cdf <- match.arg(dots[["sellerCostCDF"]],
+                         eval(formals(auction2nd.cap)$sellerCostCDF))
+        if (identical(cdf, "punif")) {
+            return(setdiff(.constrained_optimizer_arguments(), "control"))
         }
         return("hessian")
     }
     if (entry$calibrator %in% c("aids", "pcaids", "pcaids.nests") ||
-        identical(dots[["solver"]], "ag")) return(character())
+        .uses_ag_solver(dots[["solver"]])) return(character())
     "method"
+}
+
+.uses_ag_solver <- function(solver) {
+    identical(match.arg(solver, c("nleqslv", "ag")), "ag")
 }
 
 .constrained_optimizer_arguments <- function() {
@@ -1745,7 +1750,7 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
     if (methods::is(model, "Cournot")) return("method")
     if (!fit@spec$conduct %in% c("bertrand", "bargaining")) return(character())
     if (is.null(solver) || identical(solver, "zeta")) solver <- fit@diagnostics$solver
-    if (identical(solver, "ag")) return(character())
+    if (.uses_ag_solver(solver)) return(character())
 
     method_class <- as.character(methods::selectMethod("calcPrices", class(model)[[1L]])@defined)
     if (method_class == "Linear") return(.constrained_optimizer_arguments())

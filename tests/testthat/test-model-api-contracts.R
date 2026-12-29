@@ -164,3 +164,27 @@ test_that("simulation catches arguments that cannot reach the selected solver", 
     expect_equal(calcPrices(simulate(fit, cf, method = 2), pre = FALSE),
                  calcPrices(simulate(fit, owners), pre = FALSE))
 })
+
+test_that("abbreviated solver names enforce the same option checks", {
+    args <- list("logit", "bertrand", prices = c(2, 2.2, 2.5),
+                 shares = c(.35, .25, .2), margins = c(.4, .35, .3),
+                 ownerPre = LETTERS[1:3])
+    expect_error(do.call(calibrate, c(args, list(solver = "a", method = 2))),
+                 "'method'")
+    fit <- do.call(calibrate, args)
+    expect_error(simulate(fit, c("A", "A", "C"), solver = "a", method = 2),
+                 "'method'")
+})
+
+test_that("uniform capacity auctions forward the chosen constrained optimizer", {
+    args <- list("auction2nd_cap", "auction2nd", capacities = c(.65, .30, .05),
+                 prices = c(3.89, 3.79, 3.74), margins = c(.228, .209, .197),
+                 ownerPre = c("A", "B", "C"), shareInside = .67)
+    reference <- do.call(calibrate, args)
+    fit <- do.call(calibrate, c(args, list(sellerCostCDF = "pun",
+                                           method = "Nelder-Mead")))
+    expect_equal(fit@model@sellerCostParms, reference@model@sellerCostParms)
+    expect_equal(calcPrices(fit), calcPrices(reference))
+    expect_error(do.call(calibrate, c(args, list(sellerCostCDF = "pexp",
+                                                 method = "Nelder-Mead"))), "'method'")
+})
