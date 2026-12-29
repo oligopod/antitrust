@@ -50,3 +50,32 @@ calibration on installed builds in reverse order on the second pass
 gave medians of 89 and 74 ms for that case over 14 samples per build. The consistent gains were
 one fewer solve and lower calibration allocations. Merger allocations were
 unchanged across all ten markets.
+
+## Aggregative Logit
+
+Run `Rscript --vanilla benchmarks/aggregate.R` with the package installed.
+The first exercise compares the existing `calcPrices()` and `calcPricesAG()`
+interfaces on the same calibrated objects. Times exclude calibration.
+The second compares one batch with 400 separate `logitAggregate()` calls.
+The 400 markets share four portfolios with multiplicities 0–1, 0–1, 0–9
+and 0–9. It checks equality of per-firm profits, including the empty market.
+
+On Linux with R 4.5.0 and antitrust 1.0.1.9028, elapsed milliseconds per
+call were medians of three sets of ten calls after warming up.
+
+| Market | Products | Base default | Base AG | Post default | Post AG |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Input | 5 | 1.3 | 1.3 | 5.6 | 1.6 |
+| Input | 10 | 0.7 | 1.3 | 4.4 | 1.4 |
+| Input | 25 | 1.3 | 1.9 | 8.0 | 1.2 |
+| Output | 5 | 0.6 | 0.9 | 3.1 | 1.0 |
+| Output | 10 | 0.6 | 1.0 | 3.8 | 1.3 |
+| Output | 25 | 0.9 | 1.4 | 10.9 | 1.5 |
+
+The largest post-merger absolute price difference was 7.72e-9.
+The batch took 3 ms versus 700 ms serially (medians of five runs).
+That comparison measures batching, including avoided setup costs.
+The baseline results favor keeping the default. Timing varies by host,
+starting point and market. These examples cover open, unconstrained
+flat Logit with full ownership. They provide no performance evidence
+for other demand systems or for partial ownership.

@@ -115,6 +115,7 @@ reference:
   - calcMeanval
   - profileBLP
   - MarginsAG-Methods
+  - logitAggregate
 - title: Equilibrium quantities, prices and welfare
   contents:
   - Prices-Methods
