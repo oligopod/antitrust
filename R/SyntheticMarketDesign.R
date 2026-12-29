@@ -455,7 +455,9 @@ fake_market <- function(
 #'   and \code{max_attempts} to replay the former consecutive seed schedule.
 #'   For reproducibility, use the same R RNG settings.
 #' @details Returning \code{NULL} from either callback rejects the attempt.
-#'   An error from \code{realizer} also rejects the attempt. Errors from
+#'   An error from \code{realizer} also rejects the attempt. The built-in
+#'   \code{synthetic_market} generator flags infeasible economic draws
+#'   such as an inadmissible CES curvature as rejections. Other errors from
 #'   \code{generator} are tracked separately, and the batch stops with the
 #'   first cause if all attempts fail in the generator. When a replication
 #'   has no successful attempt, it is counted as failed if every attempt
@@ -513,6 +515,10 @@ simulate_markets <- function(n, generator = fake_market, seed = NULL,
             generated <- tryCatch(
                 do.call(generator, c(list(seed = draw_seed), list(...))),
                 error = identity)
+            if (inherits(generated, "antitrust_market_rejection")) {
+                reasons[as.character(draw_seed)] <- conditionMessage(generated)
+                next
+            }
             if (inherits(generated, "error")) {
                 errors[as.character(draw_seed)] <- conditionMessage(generated)
                 next

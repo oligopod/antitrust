@@ -139,3 +139,20 @@ test_that("generator failures and economic rejections have different batch diagn
     expect_length(d$generator_error_reasons[[3]], 0L)
     expect_identical(batch$seeds, c(9L, 11L, 13L))
 })
+
+test_that("a combined CES Cournot generator rejects economically infeasible draws", {
+    probe <- simulate_markets(8, seed = 47, reference_margin = .2)
+    # Cournot gamma = (1 - s_ref) / (margin - s_ref) must exceed one.
+    ref <- vapply(probe$markets, function(x) x$observed$reference_share, numeric(1))
+    run <- function(margin) simulate_markets(8, generator = synthetic_market,
+        seed = 47, demand = "ces", supply = "cournot", reference_margin = margin)
+    mixed <- run(.2)
+    expect_true(any(ref >= .2) && any(ref < .2))
+    expect_identical(vapply(mixed$markets, is.null, logical(1)), ref >= .2)
+    expect_equal(mixed$diagnostics$n_rejected, sum(ref >= .2))
+    expect_equal(mixed$diagnostics$n_generator_errors, 0)
+    none <- run(min(ref) / 2)
+    expect_equal(none$diagnostics$n_rejected, 8)
+    expect_equal(none$diagnostics$n_generator_errors, 0)
+    expect_match(none$diagnostics$rejection_reasons[[1]], "reference margin")
+})

@@ -60,7 +60,9 @@ Generate deterministic synthetic-market replications
 }
 \details{
 Returning \code{NULL} from either callback rejects the attempt.
-  An error from \code{realizer} also rejects the attempt. Errors from
+  An error from \code{realizer} also rejects the attempt. The built-in
+  \code{synthetic_market} generator flags infeasible economic draws
+  such as an inadmissible CES curvature as rejections. Other errors from
   \code{generator} are tracked separately, and the batch stops with the
   first cause if all attempts fail in the generator. When a replication
   has no successful attempt, it is counted as failed if every attempt
