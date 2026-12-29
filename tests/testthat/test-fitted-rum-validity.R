@@ -9,6 +9,53 @@
   suppressWarnings(do.call(new, c(list(Class = target), values)))
 }
 
+test_that("omitting the market scale permits reuse of fitted Logit and CES results", {
+  args <- list(prices = c(2, 2.2, 2.5), shares = c(.35, .25, .2),
+               margins = c(.4, .35, .3), ownerPre = LETTERS[1:3])
+  owners <- c("A", "A", "C")
+  for (demand in c("logit", "ces")) {
+    result <- qa_value(do.call(get(demand), c(args, list(ownerPost = owners))),
+                       paste("legacy", demand, "without inside size"))
+    fit <- qa_value(do.call(calibrate, c(list(demand, "bertrand"), args)),
+                    paste("calibrated", demand, "without inside size"))
+    simulated <- simulate(fit, owners)
+    for (model in list(result, fit@model, simulated)) {
+      expect_identical(model@insideSize, NA_real_)
+      expect_identical(model@mktSize, NA_real_)
+      expect_true(qa_value(validObject(model), paste("unscaled", demand, "validity")))
+    }
+    subclass <- setClass(paste0("Unscaled", class(result)), contains = class(result),
+                         where = new.env())
+    wrapped <- subclass(simulated)
+    expect_true(validObject(wrapped))
+    expect_equal(calcShares(wrapped, pre = FALSE), calcShares(simulated, pre = FALSE))
+  }
+})
+
+test_that("an unscaled Logit ALM fit keeps its identified outside share", {
+  fit <- calibrate("logit", "bertrand", variant = "alm",
+                   prices = c(2, 2.2, 2.5), shares = c(.4, .35, .25),
+                   margins = c(.4, .35, .3), ownerPre = LETTERS[1:3])
+  result <- simulate(fit, c("A", "A", "C"))
+  expect_lt(result@shareInside, 1)
+  expect_identical(result@insideSize, NA_real_)
+  expect_true(validObject(result))
+})
+
+test_that("invalid supplied market scales are distinct from an omitted scale", {
+  args <- list(prices = c(2, 2.2, 2.5), shares = c(.35, .25, .2),
+               margins = c(.4, .35, .3), ownerPre = LETTERS[1:3],
+               ownerPost = c("A", "A", "C"))
+  for (size in list(-1, 0, Inf, NaN, numeric(0), c(1, 2))) {
+    expect_error(do.call(logit, c(args, list(insideSize = size))), "'insideSize'")
+  }
+  model <- do.call(logit, c(args, list(insideSize = 100)))
+  for (size in list(-1, 0, Inf, NaN, NA_real_, numeric(0), c(1, 2))) {
+    model@mktSize <- size
+    expect_error(validObject(model), "'mktSize'")
+  }
+})
+
 test_that("fitted ALM wrappers retain known normalization and demand", {
   cases <- list(
     list(demand = "logit", conduct = "bertrand", target = "LogitALM"),

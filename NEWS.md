@@ -1,3 +1,15 @@
+# antitrust 1.0.1.9031
+
+- Match named prices, shares and margins to product labels in calibration
+  and refits. Unnamed vectors retain their positional order. When only
+  observations are named, use their common keys as described in `calibrate()`.
+- Exclude future entrants from capacity Logit shares, volumes and revenues
+  before entry. Incumbents retain the previous step's sales and profit.
+- Reject unknown or unused arguments in `calibrate()` and `simulate()`.
+  Supply `control.equ` during calibration.
+- Allow valid Logit and CES results with unspecified market size. Reporting
+  outcomes in market totals still requires a scale.
+
 # antitrust 1.0.1.9030
 
 - Calculate solved capacity Logit margins from stored prices and effective

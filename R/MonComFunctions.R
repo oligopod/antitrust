@@ -46,6 +46,14 @@ moncom.logit <- function(
     insideSize = NA_real_, priceOutside = 0, priceStart = prices,
     isMax = FALSE, control.slopes, control.equ,
     labels = paste("Prod", 1:length(prices), sep = ""), ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(ownerPost)) ownerPost <- ownerPre
   diversions <- matrix(NA_real_, nrow = length(prices), ncol = length(prices))
   result <- new(
@@ -79,6 +87,14 @@ moncom.ces <- function(
     insideSize = NA_real_, priceOutside = 1, priceStart = prices,
     isMax = FALSE, control.slopes, control.equ,
     labels = paste("Prod", 1:length(prices), sep = ""), ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(ownerPost)) ownerPost <- ownerPre
   diversions <- matrix(NA_real_, nrow = length(prices), ncol = length(prices))
   result <- new(

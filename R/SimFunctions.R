@@ -1103,7 +1103,13 @@ sim <- function(prices,
         if (supply_name %in% c("bargaining", "bargaining2nd")) {
             simulate_args$bargpowerPost <- bargpowerPost
         }
-        return(do.call(simulate, c(simulate_args, dots)))
+        # Construction inputs such as BLP integration are already consumed
+        # by specify(). Carry only scenario and equilibrium options forward.
+        simulation_names <- c(setdiff(names(formals(.simulate_fit_method)),
+                                      c(names(simulate_args), "...")),
+                              .simulation_solver_arguments(fit, dots[["solver"]]))
+        simulation_dots <- dots[names(dots) %in% simulation_names]
+        return(do.call(simulate, c(simulate_args, simulation_dots)))
     }
 
     if (identical(price_domain, "real")) {

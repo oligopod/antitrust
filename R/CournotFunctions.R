@@ -160,20 +160,21 @@ cournot <- function(prices,quantities,
                     ...
 ){
 
-  shares <- as.vector(quantities/sum(quantities))
+  aligned <- .align_observed_products(
+    list(prices = prices, margins = margins),
+    if (missing(labels)) colnames(quantities) else labels,
+    default_labels = paste0("P", seq_len(ncol(quantities)))
+  )
+  prices <- aligned$prices
+  margins <- aligned$margins
 
-
-
-  if(missing(labels)){
-    if(is.null(dimnames(quantities))){
-      rname <- paste0("O",1:nrow(quantities))
-      cname <- paste0("P",1:ncol(quantities))
-    }
-    else{rname <- rownames(quantities)
-    cname <- colnames(quantities)
-    }
-    labels <- list(rname,cname)
-
+  shares <- as.vector(quantities / sum(quantities))
+  if (missing(labels)) {
+    rows <- rownames(quantities)
+    columns <- colnames(quantities)
+    if (is.null(rows)) rows <- paste0("O", seq_len(nrow(quantities)))
+    if (is.null(columns)) columns <- paste0("P", seq_len(ncol(quantities)))
+    labels <- list(rows, columns)
   }
 
   result <- new("Cournot",prices=prices, quantities=quantities,margins=margins,
@@ -239,20 +240,21 @@ stackelberg <- function(prices,quantities,margins,
                         ...
 ){
 
-  shares <- as.vector(quantities/sum(quantities))
+  aligned <- .align_observed_products(
+    list(prices = prices, margins = margins),
+    if (missing(labels)) colnames(quantities) else labels,
+    default_labels = paste0("P", seq_len(ncol(quantities)))
+  )
+  prices <- aligned$prices
+  margins <- aligned$margins
 
-
-
-  if(missing(labels)){
-    if(is.null(dimnames(quantities))){
-      rname <- paste0("O",1:nrow(quantities))
-      cname <- paste0("P",1:ncol(quantities))
-    }
-    else{rname <- rownames(quantities)
-    cname <- colnames(quantities)
-    }
-    labels <- list(rname,cname)
-
+  shares <- as.vector(quantities / sum(quantities))
+  if (missing(labels)) {
+    rows <- rownames(quantities)
+    columns <- colnames(quantities)
+    if (is.null(rows)) rows <- paste0("O", seq_len(nrow(quantities)))
+    if (is.null(columns)) columns <- paste0("P", seq_len(ncol(quantities)))
+    labels <- list(rows, columns)
   }
 
   result <- new("Stackelberg",prices=prices, quantities=quantities,margins=margins,

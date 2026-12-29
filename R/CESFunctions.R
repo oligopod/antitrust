@@ -160,6 +160,14 @@ ces <- function(prices, shares, margins, diversions,
                 labels = paste("Prod", 1:length(prices), sep = ""),
                 solver = c("nleqslv", "ag"),
                 ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   solver <- match.arg(solver)
 
   if (missing(diversions)) {
@@ -213,6 +221,14 @@ ces.alm <- function(prices, shares, margins,
                     control.equ,
                     labels = paste("Prod", 1:length(prices), sep = ""),
                     ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(parmsStart)) {
     parmsStart <- rep(.1, 2)
     nm <- which(!is.na(margins))[1]
@@ -279,6 +295,14 @@ ces.nests <- function(prices, shares, margins,
                       control.equ,
                       labels = paste("Prod", 1:length(prices), sep = ""),
                       ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   nests <- factor(nests, levels = unique(nests))
 
 
@@ -335,6 +359,14 @@ ces.cournot <- function(prices, shares, margins, diversions,
                         control.equ,
                         labels = paste("Prod", 1:length(prices), sep = ""),
                         ..., revenueRetentionPre = NULL) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(diversions)) {
     diversions <- matrix(NA, nrow = length(shares), ncol = length(shares))
   }
@@ -402,6 +434,14 @@ ces.cournot.alm <- function(prices, shares, margins,
                             control.equ,
                             labels = paste("Prod", 1:length(prices), sep = ""),
                             ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(parmsStart)) {
     parmsStart <- rep(.1, 2)
     nm <- which(!is.na(margins))[1]
@@ -476,6 +516,14 @@ auction2nd.ces <- function(prices, shares, margins,
                            priceStart = prices,
                            control.slopes,
                            labels = paste("Prod", 1:length(prices), sep = "")) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   ## Create Auction2ndCES container to store relevant data
   result <- new("Auction2ndCES",
     prices = prices, shares = shares,
@@ -532,6 +580,18 @@ auction2nd.ces.alm <- function(prices, shares, margins,
                                parmsStart,
                                control.slopes,
                                labels = paste("Prod", 1:length(prices), sep = "")) {
+  if (missing(prices)) {
+    prices <- rep(NA_integer_, length(shares))
+  }
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(parmsStart)) {
     parmsStart <- rep(.1, 2)
     nm <- which(!is.na(margins))[1]
@@ -543,9 +603,6 @@ auction2nd.ces.alm <- function(prices, shares, margins,
   }
 
 
-  if (missing(prices)) {
-    prices <- rep(NA_integer_, length(shares))
-  }
 
 
   ## Create Auction2ndCESALM container to store relevant data

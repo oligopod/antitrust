@@ -23,6 +23,8 @@ A newly calibrated \code{AntitrustFit}, or a call when \code{evaluate} is
 stored in an \code{AntitrustFit}, applies the supplied replacements, and invokes
 the target model's ordinary calibration routine.  It is intentionally not a
 class conversion and is available for fits created by \code{calibrate()}.
+Named replacements for prices, shares, and margins are matched to the
+existing product order when \code{labels} is omitted from the update.
 }
 \examples{
 fit <- with(beer, calibrate("logit", "bertrand", prices = prices,

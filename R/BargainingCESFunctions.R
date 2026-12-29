@@ -90,6 +90,14 @@ bargaining.ces <- function(prices, shares, margins,
                            labels = paste("Prod", 1:length(prices), sep = ""),
                            solver = c("nleqslv", "ag"),
                            revenueRetentionPre = NULL) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   solver <- match.arg(solver)
 
   ## Create BargainingCES container to store relevant data
@@ -164,6 +172,15 @@ bargaining2nd.ces <- function(prices, shares, margins,
   if (missing(prices)) {
     prices <- rep(NA_integer_, length(shares))
   }
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   ## Create Bargaining2ndCES container to store relevant data
   result <- new("Bargaining2ndCES",
     prices = prices, shares = shares,
@@ -226,6 +243,14 @@ bargaining.ces.alm <- function(prices, shares, margins,
                                control.equ,
                                labels = paste("Prod", 1:length(prices), sep = ""),
                                mktElast = NA_real_) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   ## Create BargainingCESALM container to store relevant data
   result <- new("BargainingCESALM",
     prices = prices, shares = shares,

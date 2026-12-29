@@ -122,3 +122,69 @@ test_that("solver options cannot swallow an obsolete request for post-step price
     expect_error(calcPrices(result, preMerger = FALSE), "Use 'pre'")
     expect_lt(calcPrices(result, pre = FALSE)[1], calcPrices(result, pre = TRUE)[1])
 })
+
+test_that("calibration catches misspelled or unused model arguments", {
+    args <- list(prices = c(2, 2.2, 2.5), shares = c(.35, .25, .2),
+                 margins = c(.4, .35, .3), ownerPre = LETTERS[1:3])
+    calibrate_logit <- function(...) {
+        do.call(calibrate, c(list("logit", "bertrand"), args, list(...)))
+    }
+    expect_error(calibrate_logit(insidesize = 100, foo = 3), "insidesize.*foo")
+    expect_error(calibrate_logit(inside = 100), "'inside'")
+    expect_error(calibrate_logit(insideSize = 100, insideSize = 200), "unique")
+    expect_error(calibrate_logit(quantities = NULL, variant = "standard",
+                                 knownElast = NULL, mktElast = NULL,
+                                 s0 = NULL, revenueRetentionPre = NULL, 100),
+                 "nonempty names")
+    expect_error(do.call(calibrate, c(list("blp", "bertrand"), args,
+                                      list(s0 = .2, nNod = 4))), "'nNod'")
+    expect_error(do.call(calibrate, c(list("aids", "bertrand"), args,
+                                      list(mktElast = -2, method = 2))), "'method'")
+
+    fit <- calibrate_logit(insideSize = 100, method = 2,
+                           control.equ = list(tol = 1e-9, maxit = 99))
+    expect_equal(fit@model@insideSize, 100)
+    expect_equal(fit@model@control.equ$maxit, 99)
+})
+
+test_that("simulation catches arguments that cannot reach the selected solver", {
+    fit <- calibrate("logit", "bertrand", prices = c(2, 2.2, 2.5),
+                     shares = c(.35, .25, .2), margins = c(.4, .35, .3),
+                     ownerPre = LETTERS[1:3])
+    owners <- c("A", "A", "C")
+    cf <- counterfactual(ownership = owners)
+    path <- add_step(cf, costs = c(Prod2 = -.02))
+
+    expect_error(simulate(fit, owners, bogus = 1), "'bogus'")
+    expect_error(simulate(fit, cf, control.equ = list(maxit = 2)), "'control.equ'")
+    expect_error(simulate(fit, owners, solver = "ag", method = 2), "'method'")
+    expect_error(simulate(fit, path, bogus = 1), "'bogus'")
+    expect_error(simulate(fit, path, method = 2), "'method'")
+    expect_error(simulate(simulate(fit, path), cf, bogus = 1), "'bogus'")
+    expect_equal(calcPrices(simulate(fit, cf, method = 2), pre = FALSE),
+                 calcPrices(simulate(fit, owners), pre = FALSE))
+})
+
+test_that("abbreviated solver names enforce the same option checks", {
+    args <- list("logit", "bertrand", prices = c(2, 2.2, 2.5),
+                 shares = c(.35, .25, .2), margins = c(.4, .35, .3),
+                 ownerPre = LETTERS[1:3])
+    expect_error(do.call(calibrate, c(args, list(solver = "a", method = 2))),
+                 "'method'")
+    fit <- do.call(calibrate, args)
+    expect_error(simulate(fit, c("A", "A", "C"), solver = "a", method = 2),
+                 "'method'")
+})
+
+test_that("uniform capacity auctions forward the chosen constrained optimizer", {
+    args <- list("auction2nd_cap", "auction2nd", capacities = c(.65, .30, .05),
+                 prices = c(3.89, 3.79, 3.74), margins = c(.228, .209, .197),
+                 ownerPre = c("A", "B", "C"), shareInside = .67)
+    reference <- do.call(calibrate, args)
+    fit <- do.call(calibrate, c(args, list(sellerCostCDF = "pun",
+                                           method = "Nelder-Mead")))
+    expect_equal(fit@model@sellerCostParms, reference@model@sellerCostParms)
+    expect_equal(calcPrices(fit), calcPrices(reference))
+    expect_error(do.call(calibrate, c(args, list(sellerCostCDF = "pexp",
+                                                 method = "Nelder-Mead"))), "'method'")
+})

@@ -193,6 +193,14 @@ aids <- function(shares,margins,prices,diversions,
 
   if(missing(prices)){ prices <- rep(NA_real_,length(shares))}
 
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if(missing(diversions)){
     diversions <- tcrossprod(1/(1-shares),shares)
     diag(diversions) <- -1
@@ -260,6 +268,13 @@ pcaids <- function(shares,knownElast,mktElast=-1,
 
 
   if(missing(prices)){ prices <- rep(NA_real_,length(shares))}
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
 
   if(missing(diversions)){
     diversions <- tcrossprod(1/(1-shares),shares)
@@ -334,6 +349,14 @@ pcaids.nests <- function(shares,margins,knownElast,mktElast=-1,
   }
 
   if(missing(prices)){ prices <- rep(NA_real_,length(shares))}
+
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
 
   diversions <- tcrossprod(1/(1-shares),shares);diag(diversions) <- -1.000000001 #'diversions' slot not used by pcaids.nests
 

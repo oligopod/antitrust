@@ -67,6 +67,8 @@
 #'   uses \code{tol} and \code{maxit} for \code{nleqslv}, and the control
 #'   list for the \code{BBsolve} fallback.
 #' @param labels Length-k labels, defaulting to \code{"Prod1"}, etc.
+#'   Named vectors of prices, shares, and margins are matched by product
+#'   using the rules in \code{\link{calibrate}}.
 #' @param ... Method-specific equilibrium solver arguments, commonly
 #'   passed to the \code{BBsolve} fallback.
 #'
@@ -190,6 +192,14 @@ logit <- function(prices, shares, margins, diversions,
                   labels = paste("Prod", 1:length(prices), sep = ""),
                   solver = c("nleqslv", "ag"),
                   ..., revenueRetentionPre = NULL) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   solver <- match.arg(solver)
 
   if (missing(diversions)) {
@@ -242,6 +252,14 @@ logit.cournot <- function(prices, shares, margins, diversions,
                           control.equ,
                           labels = paste("Prod", 1:length(prices), sep = ""),
                           ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(diversions)) {
     diversions <- matrix(NA, nrow = length(shares), ncol = length(shares))
   }
@@ -308,6 +326,14 @@ logit.cournot.alm <- function(prices, shares, margins,
                               control.equ,
                               labels = paste("Prod", 1:length(prices), sep = ""),
                               ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(parmsStart)) {
     parmsStart <- rep(.1, 2)
     nm <- which(!is.na(margins))[1]
@@ -380,6 +406,14 @@ logit.nests <- function(prices, shares, margins, diversions,
                         control.equ,
                         labels = paste("Prod", 1:length(prices), sep = ""),
                         ..., insideSize = NA_real_) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(diversions)) {
     diversions <- matrix(NA, nrow = length(shares), ncol = length(shares))
   }
@@ -458,6 +492,14 @@ logit.nests.alm <- function(prices, shares, margins,
                             control.equ,
                             labels = paste("Prod", 1:length(prices), sep = ""),
                             ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   nests <- factor(nests, levels = unique(nests)) # factor nests, keeping levels in the order in which they appear
   nNestParm <- sum(tapply(nests, nests, length) > 1) # count the number of  non-singleton nests
   nMargins <- length(margins[!is.na(margins)])
@@ -532,6 +574,14 @@ logit.cap <- function(prices, shares, margins,
                       control.equ,
                       labels = paste("Prod", 1:length(prices), sep = ""),
                       ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   ## Create LogitCap  container to store relevant data
   result <- new("LogitCap",
     prices = prices, shares = shares,
@@ -597,6 +647,14 @@ logit.alm <- function(prices, shares, margins,
                       control.equ,
                       labels = paste("Prod", 1:length(prices), sep = ""),
                       ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(parmsStart)) {
     parmsStart <- rep(.1, 2)
     nm <- which(!is.na(margins))[1]
@@ -654,6 +712,14 @@ logit.cap.alm <- function(prices, shares, margins,
                           control.equ,
                           labels = paste("Prod", 1:length(prices), sep = ""),
                           ...) {
+  aligned <- .align_observed_products(
+    list(prices = prices, shares = shares, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  shares <- aligned$shares
+  margins <- aligned$margins
+
   if (missing(parmsStart)) {
     parmsStart <- rep(.1, 2)
     nm <- which(!is.na(margins))[1]

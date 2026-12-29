@@ -106,6 +106,13 @@ linear <- function(prices,quantities,margins, diversions, symmetry=TRUE,
                    labels=paste("Prod",1:length(prices),sep=""),
                    ...
 ){
+  aligned <- .align_observed_products(
+    list(prices = prices, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  margins <- aligned$margins
+
 
   shares <- quantities/sum(quantities)
 
@@ -160,6 +167,13 @@ loglinear <- function(prices,quantities,margins,diversions,
                       control.equ,
                       labels=paste("Prod",1:length(prices),sep=""),...
 ){
+  aligned <- .align_observed_products(
+    list(prices = prices, margins = margins),
+    if (!missing(labels)) labels
+  )
+  prices <- aligned$prices
+  margins <- aligned$margins
+
 
 
 

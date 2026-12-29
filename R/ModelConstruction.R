@@ -64,3 +64,45 @@ calibrate_model.antitrust_model_spec <- function(spec, ...) {
 specify_model.antitrust_model_spec <- function(spec, ...) {
     specify(demand = spec, ...)
 }
+
+
+## Product observations can be named; other model arguments use the baseline
+## order, including plant matrices and product-level ownership and nests.
+.observed_product_names <- function(value) {
+    if (is.null(dim(value))) names(value) else NULL
+}
+
+
+.align_observed_products <- function(inputs, labels = NULL,
+                                     default_labels = paste0("Prod", seq_along(inputs$prices))) {
+    keys <- lapply(inputs, .observed_product_names)
+    named <- names(keys)[!vapply(keys, is.null, logical(1))]
+    if (!length(named)) return(inputs)
+    if (is.list(labels) && length(labels) == 2L) labels <- labels[[2L]]
+
+    for (field in named) {
+        key <- keys[[field]]
+        if (anyNA(key) || any(!nzchar(key)) || anyDuplicated(key)) {
+            stop("'", field, "' names must be nonempty and unique.", call. = FALSE)
+        }
+    }
+    if (is.null(labels)) {
+        labels <- keys[[named[[1L]]]]
+        if (length(labels) == length(default_labels) && setequal(labels, default_labels)) {
+            labels <- default_labels
+        }
+    }
+    if (anyNA(labels) || any(!nzchar(labels)) || anyDuplicated(labels)) {
+        stop("Product 'labels' must be nonempty and unique to match named observations.",
+             call. = FALSE)
+    }
+    for (field in named) {
+        key <- keys[[field]]
+        if (length(key) != length(labels) || !setequal(key, labels)) {
+            stop("'", field, "' names must match the product labels or other named observations.",
+                 call. = FALSE)
+        }
+        inputs[[field]] <- inputs[[field]][match(labels, key)]
+    }
+    inputs
+}

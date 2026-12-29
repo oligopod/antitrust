@@ -69,6 +69,7 @@ at the observed baseline; values above one represent subsidies.}
 include \code{insideSize} (baseline inside quantity for Logit/BLP
 and inside expenditure for CES/AIDS), \code{diversions}, \code{nests},
 \code{capacitiesPre}, \code{bargpowerPre}, and optimizer controls.
+Use full argument names supported by the selected model.
 For BLP price-only calibration, pass \code{integration}, \code{nNodes},
 or fixed draws and weights as described in \code{\link{calcBLPintegration}}.
 The flat contraction uses \code{contractionTol = 1e-10} and
@@ -98,6 +99,15 @@ Choose a model with \code{\link{supportedModels}}. Its
   \code{\link{counterfactual}}. Some direct capacity and bargaining
   constructors also accept equal pre- and post-merger settings for a
   baseline fit.
+
+  Named price, share, and margin vectors must identify every product exactly
+  once. When supplied, \code{labels} defines the product order. For general
+  Cournot and Stackelberg, the product part of the label list or the column
+  names of \code{quantities} defines that order. Otherwise, the first named
+  vector in price, share, and margin order establishes the matching order,
+  with the constructor's default order used when the names match its default
+  labels. Unnamed observations are positional. Supply ownership, nest
+  assignments, and plant matrices in their usual baseline order.
 
   For price-only BLP, a candidate distribution of price coefficients
   determines the mean utilities that reproduce observed shares. The fit

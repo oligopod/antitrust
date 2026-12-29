@@ -244,6 +244,7 @@ setMethod(
 #'   include \code{insideSize} (baseline inside quantity for Logit/BLP
 #'   and inside expenditure for CES/AIDS), \code{diversions}, \code{nests},
 #'   \code{capacitiesPre}, \code{bargpowerPre}, and optimizer controls.
+#'   Use full argument names supported by the selected model.
 #'   For BLP price-only calibration, pass \code{integration}, \code{nNodes},
 #'   or fixed draws and weights as described in \code{\link{calcBLPintegration}}.
 #'   The flat contraction uses \code{contractionTol = 1e-10} and
@@ -260,6 +261,15 @@ setMethod(
 #'   \code{\link{counterfactual}}. Some direct capacity and bargaining
 #'   constructors also accept equal pre- and post-merger settings for a
 #'   baseline fit.
+#'
+#'   Named price, share, and margin vectors must identify every product exactly
+#'   once. When supplied, \code{labels} defines the product order. For general
+#'   Cournot and Stackelberg, the product part of the label list or the column
+#'   names of \code{quantities} defines that order. Otherwise, the first named
+#'   vector in price, share, and margin order establishes the matching order,
+#'   with the constructor's default order used when the names match its default
+#'   labels. Unnamed observations are positional. Supply ownership, nest
+#'   assignments, and plant matrices in their usual baseline order.
 #'
 #'   For price-only BLP, a candidate distribution of price coefficients
 #'   determines the mean utilities that reproduce observed shares. The fit
@@ -292,6 +302,21 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
     }
 
     dots <- list(...)
+    observed_inputs <- list(prices = prices, shares = shares, margins = margins)
+    observed_labels <- dots[["labels"]]
+    aligned <- if (is.matrix(quantities)) {
+        if (is.null(observed_labels)) observed_labels <- colnames(quantities)
+        .align_observed_products(observed_inputs, observed_labels,
+                                 paste0("P", seq_len(ncol(quantities))))
+    } else if (identical(spec$demand, "auction2nd_cap")) {
+        .align_observed_products(observed_inputs, observed_labels, as.character(ownerPre))
+    } else {
+        .align_observed_products(observed_inputs, observed_labels)
+    }
+    prices <- aligned$prices
+    shares <- aligned$shares
+    margins <- aligned$margins
+
     ## Keep a canonical baseline call so update() can genuinely rerun the
     ## target model's calibration equations.  The legacy constructor later
     ## receives placeholder post-merger state, but that implementation detail
@@ -342,6 +367,24 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
         !spec$demand %in% c("pcaids", "pcaids_nests")) {
         dots$mktElast <- mktElast
     }
+
+    if (identical(spec$demand, "blp")) {
+        allowed <- c(.blp_integration_dot_names(), "labels", "insideSize",
+                     "priceOutside", "output", "weights", "contractionTol",
+                     "contractionMaxIter", "optimizer_control", "multistart",
+                     "blp_multistart", "exhaustive")
+        if (identical(spec$conduct, "bargaining")) {
+            allowed <- c(allowed, "bargpowerPre", "bargpowerPost")
+        }
+    } else {
+        constructor <- .legacy_constructor(entry$calibrator)
+        constructor_names <- names(formals(constructor))
+        allowed <- setdiff(constructor_names, "...")
+        if ("..." %in% constructor_names) {
+            allowed <- c(allowed, .calibration_solver_arguments(entry, dots))
+        }
+    }
+    .check_model_extra_arguments(dots, allowed, "calibrate()")
 
     if (spec$demand %in% c("pcaids", "pcaids_nests") && is.null(mktElast)) {
         warning("Assuming 'mktElast = -1' for PCAIDS. Supply the market elasticity explicitly to confirm or change it.",
@@ -490,7 +533,7 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
     constructor_args <- c(constructor_args, dots)
 
     captured <- .capture_architecture_conditions(
-        do.call(.legacy_constructor(entry$calibrator), constructor_args)
+        do.call(constructor, constructor_args)
     )
     model <- captured$value
     if (!is.null(revenueRetentionPre) && !calibrates_retention) {
@@ -549,6 +592,47 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
         ), if (spec$conduct == "moncom") .moncom_diagnostics(model) else list())
     )
     .retain_fit_metadata(fit)
+}
+
+.check_model_extra_arguments <- function(args, allowed, caller) {
+    if (!length(args)) return(invisible(NULL))
+    keys <- names(args)
+    if (is.null(keys) || anyNA(keys) || any(!nzchar(keys)) || anyDuplicated(keys)) {
+        stop(caller, " additional arguments must have unique, nonempty names.",
+             call. = FALSE)
+    }
+    unknown <- setdiff(keys, allowed)
+    if (length(unknown)) {
+        stop(caller, " does not support argument(s) ",
+             paste(sQuote(unknown, q = FALSE), collapse = ", "), ".",
+             call. = FALSE)
+    }
+    invisible(NULL)
+}
+
+# The constructor's dots can reach an optimizer even when the constructor
+# itself has no matching formal. Admit only options its optimizer receives.
+.calibration_solver_arguments <- function(entry, dots) {
+    if (entry$calibrator == "linear") return(.constrained_optimizer_arguments())
+    if (entry$calibrator == "auction2nd.cap") {
+        cdf <- match.arg(dots[["sellerCostCDF"]],
+                         eval(formals(auction2nd.cap)$sellerCostCDF))
+        if (identical(cdf, "punif")) {
+            return(setdiff(.constrained_optimizer_arguments(), "control"))
+        }
+        return("hessian")
+    }
+    if (entry$calibrator %in% c("aids", "pcaids", "pcaids.nests") ||
+        .uses_ag_solver(dots[["solver"]])) return(character())
+    "method"
+}
+
+.uses_ag_solver <- function(solver) {
+    identical(match.arg(solver, c("nleqslv", "ag")), "ag")
+}
+
+.constrained_optimizer_arguments <- function() {
+    c("control", "method", "mu", "outer.iterations", "outer.eps", "hessian")
 }
 
 
@@ -1277,6 +1361,7 @@ setGeneric("simulate_steps", function(object, last_result, steps, ...) {
 setMethod("simulate_steps", "AntitrustFit", function(object, last_result, steps,
                                                      cumulative_costs = NULL, solver = NULL,
                                                      isMax = FALSE, ...) {
+    .check_model_extra_arguments(list(...), character(), "simulate_steps()")
     last_step <- steps[[1L]]
     state <- .promote_post_to_pre(last_result, last_step)
     .model_simulate_steps(object, state, steps, initial_costs = cumulative_costs,
@@ -1361,7 +1446,10 @@ setMethod("simulate_steps", "AntitrustFit", function(object, last_result, steps,
 #' @param seed For objects that are not an \code{AntitrustFit} or
 #'   \code{CounterfactualPath}, an optional random seed passed on to
 #'   \code{\link[stats]{simulate}}.
-#' @param ... Additional arguments passed to the existing price solver.
+#' @param ... Named arguments accepted by the selected solver for a one-step
+#'   simulation. Set \code{control.equ} at calibration for models that support
+#'   it. Multi-step simulations and path continuations do not accept additional
+#'   arguments through \code{...}.
 #'   For Stackelberg fits, \code{isLeaderPost}, \code{productsPost},
 #'   \code{mcfunPost}, \code{vcfunPost}, and \code{dmcfunPost} may be supplied as counterfactual
 #'   structure; the remaining arguments are passed to the existing quantity
@@ -1467,6 +1555,7 @@ setMethod("simulate", "AntitrustFit", .simulate_fit_method)
 #' @export
 setMethod("simulate", "CounterfactualPath", function(object, ownerPost = NULL,
                                                      price_domain = NULL, ...) {
+    .check_model_extra_arguments(list(...), character(), "simulate()")
     cf <- if (methods::is(ownerPost, "Counterfactual")) ownerPost else NULL
     if (is.null(cf)) {
         stop("simulate() on a CounterfactualPath requires a Counterfactual as its second argument.")
@@ -1600,6 +1689,7 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
         }
 
         if (length(cf@steps) > 1L) {
+            .check_model_extra_arguments(dots, character(), "simulate() on a path")
             if (!is.null(revenueRetentionPost)) {
                 stop("'revenueRetentionPost' is supported for one-step simulations; use sequential one-step fits for retention changes.")
             }
@@ -1615,6 +1705,10 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
             return(result)
         }
 
+        if (length(dots)) {
+            .check_model_extra_arguments(dots, .simulation_solver_arguments(fit, solver),
+                                         "simulate()")
+        }
         result <- .model_counterfactual_step(
             fit, model, cf@steps[[1L]], solver, isMax,
             dots = dots, revenueRetentionPost = revenueRetentionPost
@@ -1626,6 +1720,14 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
     if (is.null(ownerPost)) {
         if (missing(ownerPost)) stop("'ownerPost' must be supplied for simulate().")
         stop("'ownerPost' must not be NULL for simulate().")
+    }
+    if (length(dots)) {
+        allowed <- .simulation_solver_arguments(fit, solver)
+        if (methods::is(model, "Stackelberg")) {
+            allowed <- c(allowed, "isLeaderPost", "productsPost",
+                         "mcfunPost", "vcfunPost", "dmcfunPost")
+        }
+        .check_model_extra_arguments(dots, allowed, "simulate()")
     }
     fields <- list(ownership = ownerPost, costs = mcDelta,
                    capacity = capacitiesPost, bargaining = bargpowerPost)
@@ -1643,6 +1745,20 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
     .counterfactual_attach(result, fit, cf)
 }
 
+.simulation_solver_arguments <- function(fit, solver) {
+    model <- fit@model
+    if (methods::is(model, "Cournot")) return("method")
+    if (!fit@spec$conduct %in% c("bertrand", "bargaining")) return(character())
+    if (is.null(solver) || identical(solver, "zeta")) solver <- fit@diagnostics$solver
+    if (.uses_ag_solver(solver)) return(character())
+
+    method_class <- as.character(methods::selectMethod("calcPrices", class(model)[[1L]])@defined)
+    if (method_class == "Linear") return(.constrained_optimizer_arguments())
+    if (method_class %in% c("Logit", "LogitCap", "LogLin", "BargainingLogit")) {
+        return("method")
+    }
+    character()
+}
 
 #' Recalibrate a fitted antitrust model
 #'
@@ -1650,6 +1766,8 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
 #' stored in an \code{AntitrustFit}, applies the supplied replacements, and invokes
 #' the target model's ordinary calibration routine.  It is intentionally not a
 #' class conversion and is available for fits created by \code{calibrate()}.
+#' Named replacements for prices, shares, and margins are matched to the
+#' existing product order when \code{labels} is omitted from the update.
 #'
 #' @param object An \code{AntitrustFit} returned by \code{calibrate()}.
 #' @param ... Observed baseline data or model-specific calibration options
@@ -1688,6 +1806,22 @@ update.AntitrustFit <- function(object, ..., evaluate = TRUE) {
         )
         if (length(specification_replacements)) {
             stop("update() reruns the same demand, conduct, and variant calibration; use respecify() for registered model transitions")
+        }
+        ## Preserve the original positional order when the update supplies
+        ## a different first named observation and there are no explicit labels.
+        observation_fields <- c("prices", "shares", "margins")
+        if (!"labels" %in% names(replacements) &&
+            is.null(calibration_args[["labels"]])) {
+            changed <- intersect(names(replacements), observation_fields)
+            if (length(changed)) {
+                old_keys <- lapply(calibration_args[observation_fields],
+                                   .observed_product_names)
+                old_keys <- Filter(Negate(is.null), old_keys)
+                labels <- object@observed[["labels"]]
+                if (length(old_keys)) labels <- old_keys[[1L]]
+                replacements[changed] <- .align_observed_products(replacements[changed],
+                                                                  labels)
+            }
         }
         calibration_args[names(replacements)] <- replacements
     }

@@ -38,9 +38,9 @@
 
   inside_size <- object@insideSize
   market_size <- object@mktSize
-  if (length(inside_size) != 1L || !is.finite(inside_size) ||
-      inside_size <= 0 || length(market_size) != 1L ||
-      !is.finite(market_size) || market_size <= 0) {
+  sized <- .positive_rum_size(inside_size) && .positive_rum_size(market_size)
+  unscaled <- .missing_rum_size(inside_size) && .missing_rum_size(market_size)
+  if (!sized && !unscaled) {
     return(FALSE)
   }
 
@@ -73,6 +73,14 @@
   }
 
   TRUE
+}
+
+.positive_rum_size <- function(size) {
+  length(size) == 1L && is.finite(size) && size > 0
+}
+
+.missing_rum_size <- function(size) {
+  length(size) == 1L && is.na(size) && !is.nan(size)
 }
 
 #' @title \dQuote{Bertrand RUM} Classes
@@ -121,9 +129,10 @@
 #' @slot slopes A list containing the coefficient on price (\sQuote{alpha}) and the vector of mean valuations (\sQuote{meanval}).
 #' @slot mktElast A length 1 vector of market elasticities.
 #' @slot priceStart A length-k vector of starting prices for the non-linear solver.
-#' @slot insideSize A positive number equal to total pre-merger quantities (revenues for CES) for all products included in the simulation.
-#' @slot mktSize A positive number equal to total quantities (revenues for CES) pre-merger for all products in the simulations
-#' as well as the outside good.
+#' @slot insideSize Positive finite total pre-merger quantity (expenditure for
+#'   CES) for the simulated products, or code{NA} when the scale is unknown.
+#' @slot mktSize Positive finite total pre-merger quantity (expenditure for
+#'   CES) including the outside good, or code{NA} when the scale is unknown.
 #' @slot capacitiesPre A length k vector whose elements equal pre-merger product capacities. (LogitCap and LogitCapALM only)
 #' @slot capacitiesPost A length k vector whose elements equal post-merger product capacities. (LogitCap and LogitCapALM only)
 #' @slot nests A length k vector identifying the nest that each product belongs to. (LogitNests and CESNests Only)
@@ -298,9 +307,15 @@ setClass(
     }
     # if(!is.na(object@mktElast) && !isTRUE(all.equal(sum(object@shares, na.rm=TRUE),1)) ) stop("`shares' must sum to 1 when 'mktElast' is supplied")
 
-    if ( # length(object@mktSize)!=1 ||
-      any(is.na(object@mktSize) | object@mktSize < 0)) {
-      stop("mktSize must be a positive number")
+    inside_size <- object@insideSize
+    if (!.positive_rum_size(inside_size) && !.missing_rum_size(inside_size)) {
+      stop("'insideSize' must be a positive finite number or NA")
+    }
+
+    market_size <- object@mktSize
+    unscaled <- .missing_rum_size(inside_size) && .missing_rum_size(market_size)
+    if (!.positive_rum_size(market_size) && !unscaled) {
+      stop("'mktSize' must be a positive finite number, or NA when 'insideSize' is unknown")
     }
     return(TRUE)
   }
