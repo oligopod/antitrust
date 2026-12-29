@@ -1,3 +1,10 @@
+# antitrust 1.0.1.9028
+
+- Add logitAggregate() to solve batches of open flat Logit Bertrand
+  markets with repeated portfolios. The existing aggregate-games methods
+  share the new kernel for eligible full-ownership markets. The default
+  price solver is unchanged.
+
 # antitrust 1.0.1.9027
 
 - Reject negative and nonfinite ownership weights, enforce the column-sum

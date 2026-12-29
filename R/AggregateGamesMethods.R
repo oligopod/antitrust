@@ -109,6 +109,21 @@ setMethod(
     mc <- mc[subset]
     owner <- owner[subset, subset, drop = FALSE]
     
+    # The batch kernel applies to unconstrained flat Logit portfolios
+    # with an outside good and a partition of products across owners.
+    if (is.na(idx) && class(object)[[1L]] %in% c("Logit", "LogitALM")) {
+      portfolio <- max.col(owner, ties.method = "first")
+      if (all(owner == outer(portfolio, portfolio, "=="))) {
+        eq <- logitAggregate(unname(meanval), unname(mc), portfolio,
+                             alpha, priceOutside = outPrice)
+        spread <- eq$spread[1L, match(portfolio, unique(portfolio))]
+        result <- rep(NA_real_, nprods)
+        result[subset] <- if (level) spread else spread / eq$price[1L, ]
+        names(result) <- object@labels
+        return(result)
+      }
+    }
+
     ## Use log-sum-exp rescaling to prevent exp() overflow
     ## when alpha > 0 (input markets) and mc is large
     log_type <- meanval + alpha*mc
