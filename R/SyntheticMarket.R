@@ -56,6 +56,12 @@
         "additional model-specific demand and conduct anchors")
 }
 
+# Keep infeasible economic draws distinct from generator configuration errors
+# when synthetic_market() performs generation and realization in one call.
+.reject_synthetic_market <- function(message) {
+    stop(errorCondition(message, class = "antitrust_market_rejection"))
+}
+
 .antitrust_synthetic_observed_solution <- function(spec, market,
                                                    bargpowerPre = NULL,
                                                    parameters = list(),
@@ -138,7 +144,7 @@
             }
             coefficient <- as.vector(solve(G, actual_shares))
             if (any(!is.finite(coefficient)) || any(coefficient <= 0)) {
-                stop("nested Logit ALM implies invalid markups")
+                .reject_synthetic_market("nested Logit ALM implies invalid markups")
             }
             alpha <- -coefficient[ref] / reference_markup
             markups <- coefficient / (-alpha)
@@ -173,7 +179,7 @@
                 coefficient <- as.vector(solve(t(M), direct))
             }
             if (any(!is.finite(coefficient)) || any(coefficient <= 0)) {
-                stop("ALM Logit conduct equations imply invalid markups")
+                .reject_synthetic_market("ALM Logit conduct equations imply invalid markups")
             }
             alpha <- -coefficient[ref] / reference_markup
             markups <- coefficient / (-alpha)
@@ -193,7 +199,7 @@
                     upper <- upper * 2
                 }
                 if (cournot_margin(upper)[ref] >= margin) {
-                    stop("ALM CES Cournot reference margin does not identify finite admissible curvature")
+                    .reject_synthetic_market("ALM CES Cournot reference margin does not identify finite admissible curvature")
                 }
                 gamma <- stats::uniroot(function(g) cournot_margin(g)[ref] -
                     margin, c(1 + 1e-8, upper), tol = 1e-12)$root
@@ -217,7 +223,7 @@
             if (!is.finite(gamma) || gamma <= 1 ||
                 any(!is.finite(all_margin)) ||
                 any(all_margin <= 0 | all_margin >= 1)) {
-                stop("ALM CES outside share and reference margin imply inadmissible curvature or margins")
+                .reject_synthetic_market("ALM CES outside share and reference margin imply inadmissible curvature or margins")
             }
             prices <- costs / (1 - all_margin)
             markups <- prices - costs
@@ -239,7 +245,7 @@
         if (any(!is.finite(all_margin)) ||
             any(all_margin <= 0 | all_margin >= 1) ||
             abs(all_margin[ref] - margin) > 1e-7) {
-            stop("PCAIDS reference margin and proportional-diversion calibration disagree or imply inadmissible product margins")
+            .reject_synthetic_market("PCAIDS reference margin and proportional-diversion calibration disagree or imply inadmissible product margins")
         }
         prices <- costs / (1 - all_margin)
         markups <- prices - costs
@@ -276,7 +282,7 @@
         if (any(!is.finite(markups)) || any(markups <= 0) ||
             any(!is.finite(prices)) || any(prices <= 0) ||
             abs(markups[ref] - reference_markup) > 1e-8) {
-            stop("log-linear elasticity shape implies inadmissible markups")
+            .reject_synthetic_market("log-linear elasticity shape implies inadmissible markups")
         }
         intercepts <- log(shares) - as.vector(slopes %*% log(prices))
         parameter <- list(slopes = slopes, intercepts = intercepts)
@@ -297,7 +303,7 @@
         }
         coefficient <- -as.vector(solve(G, shares))
         if (any(!is.finite(coefficient)) || any(coefficient <= 0)) {
-            stop("linear slope shape implies nonpositive markups")
+            .reject_synthetic_market("linear slope shape implies nonpositive markups")
         }
         scale <- coefficient[ref] / reference_markup
         slopes <- scale * shape
@@ -305,7 +311,7 @@
         prices <- costs + markups
         intercepts <- shares - as.vector(slopes %*% prices)
         if (any(!is.finite(intercepts)) || any(intercepts < 0)) {
-            stop("linear observed inputs imply inadmissible negative demand intercepts")
+            .reject_synthetic_market("linear observed inputs imply inadmissible negative demand intercepts")
         }
         parameter <- list(slopes = slopes, intercepts = intercepts)
     } else if (handler == "logit_nests_bertrand") {
@@ -403,7 +409,7 @@
             gamma <- stats::uniroot(function(g) nested_margin(g) - margin,
                                     grid[crossings + 0:1], tol = 1e-12)$root
         } else {
-            stop("nested CES reference margin does not uniquely identify gamma in (1, min(sigma)); supply admissible shares, nesting curvatures, and margin")
+            .reject_synthetic_market("nested CES reference margin does not uniquely identify gamma in (1, min(sigma)); supply admissible shares, nesting curvatures, and margin")
         }
         details <- nested_margin(gamma, details = TRUE)
         all_margin <- details$margin
@@ -411,7 +417,7 @@
         rank <- qr(details$matrix)$rank
         if (any(!is.finite(all_margin)) ||
             any(all_margin <= 0 | all_margin >= 1)) {
-            stop("nested CES shares and curvature imply inadmissible product margins")
+            .reject_synthetic_market("nested CES shares and curvature imply inadmissible product margins")
         }
         prices <- costs / (1 - all_margin)
         markups <- prices - costs
@@ -458,7 +464,7 @@
             coefficient <- as.vector(solve(t(M), direct))
         }
         if (any(!is.finite(coefficient)) || any(coefficient <= 0)) {
-            stop("the Logit conduct equations imply invalid markups")
+            .reject_synthetic_market("the Logit conduct equations imply invalid markups")
         }
         alpha <- -coefficient[ref] / reference_markup
         markups <- coefficient / (-alpha)
@@ -473,7 +479,7 @@
             all_margin <- rep(margin, length(shares))
         } else if (handler == "ces_cournot") {
             if (margin <= firm_share[ref]) {
-                stop("CES Cournot requires reference margin above the reference firm's share for gamma > 1")
+                .reject_synthetic_market("CES Cournot requires reference margin above the reference firm's share for gamma > 1")
             }
             gamma <- (1 - firm_share[ref]) / (margin - firm_share[ref])
             all_margin <- firm_share + (1 - firm_share) / gamma
@@ -483,7 +489,7 @@
                 margin / (1 - bargpowerPre[ref])
             } else margin
             if (adjusted <= 0 || adjusted >= 1) {
-                stop("reference margin exceeds the share available after bargaining")
+                .reject_synthetic_market("reference margin exceeds the share available after bargaining")
             }
             gamma <- 1 + log1p(-firm_share[ref]) / log1p(-adjusted)
             all_margin <- 1 - (1 - firm_share)^(1 / (gamma - 1))
@@ -499,7 +505,7 @@
         }
         if (!is.finite(gamma) || gamma <= 1 ||
             any(!is.finite(all_margin)) || any(all_margin <= 0 | all_margin >= 1)) {
-            stop("the reference margin and shares imply an inadmissible CES curvature or product margin")
+            .reject_synthetic_market("the reference margin and shares imply an inadmissible CES curvature or product margin")
         }
         prices <- costs / (1 - all_margin)
         markups <- prices - costs
@@ -507,7 +513,7 @@
     }
     if (any(!is.finite(prices)) || any(prices <= 0) ||
         any(!is.finite(markups)) || any(markups <= 0)) {
-        stop("observed inputs imply non-finite or inadmissible equilibrium prices")
+        .reject_synthetic_market("observed inputs imply non-finite or inadmissible equilibrium prices")
     }
     list(prices = unname(prices), markups = unname(markups),
          parameters = parameter, reference_price = reference_price,
