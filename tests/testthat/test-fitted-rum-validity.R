@@ -56,6 +56,29 @@ test_that("invalid supplied market scales are distinct from an omitted scale", {
   }
 })
 
+test_that("Logit extensions can store a separate size for each market", {
+  model <- logit(prices = c(2, 2.2, 2.5), shares = c(.35, .25, .2),
+                 margins = c(.4, .35, .3), ownerPre = LETTERS[1:3],
+                 ownerPost = c("A", "A", "C"))
+  expect_identical(model@insideSize, NA_real_)
+  expect_identical(model@mktSize, NA_real_)
+  expect_true(validObject(model))
+  expect_true(.has_fitted_rum_state(model))
+
+  multi_market <- setClass("MultiMarketSizeTestLogit", contains = "Logit",
+                           where = new.env())
+  sizes <- c(north = 100, south = 125)
+  result <- multi_market(model, mktSize = sizes)
+  expect_true(validObject(result))
+  expect_identical(result@mktSize, sizes)
+  expect_false(.has_fitted_rum_state(result))
+
+  for (size in c(-1, 0, Inf, NaN, NA_real_)) {
+    result@mktSize <- c(100, size)
+    expect_error(validObject(result), "'mktSize'")
+  }
+})
+
 test_that("fitted ALM wrappers retain known normalization and demand", {
   cases <- list(
     list(demand = "logit", conduct = "bertrand", target = "LogitALM"),

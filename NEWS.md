@@ -1,3 +1,8 @@
+# antitrust 1.0.1.9032
+
+- Restore support for Logit subclasses with a vector of positive finite
+  market sizes and unspecified `insideSize`.
+
 # antitrust 1.0.1.9031
 
 - Match named prices, shares and margins to product labels in calibration
