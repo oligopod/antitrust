@@ -95,8 +95,10 @@ mode, such as \code{list(alpha = -1)}.}
 
 \item{alpha}{Optional shorthand for \code{parameters$alpha}.}
 
-\item{seed}{An optional explicit integer seed. This preserves the caller's
-RNG state. With \code{NULL}, one seed is drawn from the caller's RNG and
+\item{seed}{An optional explicit integer seed. An explicit seed restores the caller's
+\code{.Random.seed}. R stores the Box-Muller normal generator's cached
+variate separately, so it cannot be restored this way.
+With \code{NULL}, one seed is drawn from the caller's RNG and
 recorded in the market design for replay.}
 }
 \value{

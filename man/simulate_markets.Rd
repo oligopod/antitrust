@@ -21,8 +21,10 @@ simulate_markets(
 \item{generator}{A function such as \code{\link{fake_market}} that accepts
 an integer \code{seed} argument.}
 
-\item{seed}{Optional base integer seed. An explicit seed preserves the
-caller's RNG state. With \code{NULL}, one base seed is drawn from the
+\item{seed}{Optional base integer seed. An explicit seed restores the caller's
+\code{.Random.seed}. R stores the Box-Muller normal generator's cached
+variate separately, so it cannot be restored this way.
+With \code{NULL}, one base seed is drawn from the
 caller's RNG.}
 
 \item{max_attempts}{Maximum attempts per requested replication.}

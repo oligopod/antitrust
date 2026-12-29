@@ -1,7 +1,8 @@
 # antitrust 1.0.1.9029
 
 - Advance the caller's RNG stream for implicit synthetic-market seeds.
-  Explicit seeds preserve the caller's RNG state.
+  Explicit seeds restore the caller's `.Random.seed`. R's Box-Muller
+  cache is separate from this seed.
 - Sample batch attempt seeds without replacement to avoid systematic
   overlap between adjacent base seeds. Use `seed_schedule = "legacy"`
   to replay batches built with consecutive seed offsets.

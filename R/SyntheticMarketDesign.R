@@ -169,8 +169,10 @@
 #' @param parameters A list of model-specific known primitives in primitives
 #'   mode, such as \code{list(alpha = -1)}.
 #' @param alpha Optional shorthand for \code{parameters$alpha}.
-#' @param seed An optional explicit integer seed. This preserves the caller's
-#'   RNG state. With \code{NULL}, one seed is drawn from the caller's RNG and
+#' @param seed An optional explicit integer seed. An explicit seed restores the caller's
+#'   \code{.Random.seed}. R stores the Box-Muller normal generator's cached
+#'   variate separately, so it cannot be restored this way.
+#'   With \code{NULL}, one seed is drawn from the caller's RNG and
 #'   recorded in the market design for replay.
 #' @return A \code{SyntheticMarket} object.
 #' @export
@@ -436,8 +438,10 @@ fake_market <- function(
 #' @param n Number of requested replications.
 #' @param generator A function such as \code{\link{fake_market}} that accepts
 #'   an integer \code{seed} argument.
-#' @param seed Optional base integer seed. An explicit seed preserves the
-#'   caller's RNG state. With \code{NULL}, one base seed is drawn from the
+#' @param seed Optional base integer seed. An explicit seed restores the caller's
+#'   \code{.Random.seed}. R stores the Box-Muller normal generator's cached
+#'   variate separately, so it cannot be restored this way.
+#'   With \code{NULL}, one base seed is drawn from the
 #'   caller's RNG.
 #' @param max_attempts Maximum attempts per requested replication.
 #' @param realizer Optional model-specific function applied to each market.
