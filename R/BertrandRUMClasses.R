@@ -130,9 +130,11 @@
 #' @slot mktElast A length 1 vector of market elasticities.
 #' @slot priceStart A length-k vector of starting prices for the non-linear solver.
 #' @slot insideSize Positive finite total pre-merger quantity (expenditure for
-#'   CES) for the simulated products, or code{NA} when the scale is unknown.
+#'   CES) for the simulated products, or \code{NA} when the scale is unknown.
 #' @slot mktSize Positive finite total pre-merger quantity (expenditure for
-#'   CES) including the outside good, or code{NA} when the scale is unknown.
+#'   CES) including the outside good, or \code{NA} when the scale is unknown.
+#'   Multi-market subclasses can store one positive finite total per market
+#'   with \code{insideSize} left at its \code{NA} default.
 #' @slot capacitiesPre A length k vector whose elements equal pre-merger product capacities. (LogitCap and LogitCapALM only)
 #' @slot capacitiesPost A length k vector whose elements equal post-merger product capacities. (LogitCap and LogitCapALM only)
 #' @slot nests A length k vector identifying the nest that each product belongs to. (LogitNests and CESNests Only)
@@ -308,14 +310,19 @@ setClass(
     # if(!is.na(object@mktElast) && !isTRUE(all.equal(sum(object@shares, na.rm=TRUE),1)) ) stop("`shares' must sum to 1 when 'mktElast' is supplied")
 
     inside_size <- object@insideSize
-    if (!.positive_rum_size(inside_size) && !.missing_rum_size(inside_size)) {
+    unknown_inside_size <- .missing_rum_size(inside_size)
+    if (!.positive_rum_size(inside_size) && !unknown_inside_size) {
       stop("'insideSize' must be a positive finite number or NA")
     }
 
     market_size <- object@mktSize
-    unscaled <- .missing_rum_size(inside_size) && .missing_rum_size(market_size)
-    if (!.positive_rum_size(market_size) && !unscaled) {
-      stop("'mktSize' must be a positive finite number, or NA when 'insideSize' is unknown")
+    unscaled <- unknown_inside_size && .missing_rum_size(market_size)
+    ## Multi-market subclasses leave the aggregate inside size unspecified.
+    multi_market <- unknown_inside_size && length(market_size) > 1L &&
+      all(is.finite(market_size) & market_size > 0)
+    if (!.positive_rum_size(market_size) && !unscaled && !multi_market) {
+      stop("'mktSize' must be a positive finite number. When 'insideSize' is unknown,",
+           " it can also be NA or a vector of positive finite market sizes.")
     }
     return(TRUE)
   }

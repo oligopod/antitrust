@@ -60,7 +60,9 @@ These classes store the demand parameters, ownership and
 CES) for the simulated products, or \code{NA} when the scale is unknown.}
 
 \item{\code{mktSize}}{Positive finite total pre-merger quantity (expenditure for
-CES) including the outside good, or \code{NA} when the scale is unknown.}
+CES) including the outside good, or \code{NA} when the scale is unknown.
+Multi-market subclasses can store one positive finite total per market
+with \code{insideSize} left at its \code{NA} default.}
 
 \item{\code{capacitiesPre}}{A length k vector whose elements equal pre-merger product capacities. (LogitCap and LogitCapALM only)}
 
