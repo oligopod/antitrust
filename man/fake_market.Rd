@@ -95,7 +95,9 @@ mode, such as \code{list(alpha = -1)}.}
 
 \item{alpha}{Optional shorthand for \code{parameters$alpha}.}
 
-\item{seed}{An optional explicit integer seed.}
+\item{seed}{An optional explicit integer seed. This preserves the caller's
+RNG state. With \code{NULL}, one seed is drawn from the caller's RNG and
+recorded in the market design for replay.}
 }
 \value{
 A \code{SyntheticMarket} object.

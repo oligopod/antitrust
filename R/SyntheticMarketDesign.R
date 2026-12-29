@@ -33,8 +33,6 @@
 }
 
 .antitrust_market_begin_rng <- function(seed) {
-    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv) else NULL
     if (is.null(seed)) {
         actual_seed <- sample.int(.antitrust_market_max_seed, 1L)
     } else {
@@ -44,7 +42,9 @@
             stop("'seed' must be between 1 and ", .antitrust_market_max_seed)
         }
     }
-    set.seed(actual_seed)
+    # Retain the caller's seed draw when seed is implicit.
+    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv) else NULL
     list(had_seed = had_seed, old_seed = old_seed, seed = actual_seed)
 }
 
@@ -169,7 +169,9 @@
 #' @param parameters A list of model-specific known primitives in primitives
 #'   mode, such as \code{list(alpha = -1)}.
 #' @param alpha Optional shorthand for \code{parameters$alpha}.
-#' @param seed An optional explicit integer seed.
+#' @param seed An optional explicit integer seed. This preserves the caller's
+#'   RNG state. With \code{NULL}, one seed is drawn from the caller's RNG and
+#'   recorded in the market design for replay.
 #' @return A \code{SyntheticMarket} object.
 #' @export
 fake_market <- function(
@@ -300,6 +302,7 @@ fake_market <- function(
 
     rng <- .antitrust_market_begin_rng(seed)
     on.exit(.antitrust_market_restore_rng(rng$had_seed, rng$old_seed), add = TRUE)
+    set.seed(rng$seed)
     if (is.null(shares)) {
         relative_product_shares <- stats::rgamma(n_inside, shape = dirichlet_alpha, rate = 1)
         relative_product_shares <- relative_product_shares / sum(relative_product_shares)
@@ -431,17 +434,43 @@ fake_market <- function(
 #'
 #' @aliases print.SyntheticMarketBatch
 #' @param n Number of requested replications.
-#' @param generator A function such as \code{\link{fake_market}}.
-#' @param seed Optional base integer seed.
+#' @param generator A function such as \code{\link{fake_market}} that accepts
+#'   an integer \code{seed} argument.
+#' @param seed Optional base integer seed. An explicit seed preserves the
+#'   caller's RNG state. With \code{NULL}, one base seed is drawn from the
+#'   caller's RNG.
 #' @param max_attempts Maximum attempts per requested replication.
 #' @param realizer Optional model-specific function applied to each market.
 #' @param ... Arguments passed to \code{generator}.
+#' @param seed_schedule Use \code{"sampled"} to sample integer seeds without
+#'   replacement from the base seed for all \code{n * max_attempts} slots,
+#'   assigning first attempts before second attempts, and so on. A retry
+#'   in one replication cannot change another
+#'   replication's assigned seed. Batches with different base seeds can
+#'   share seeds by chance. Use \code{"legacy"} with the original base seed
+#'   and \code{max_attempts} to replay the former consecutive seed schedule.
+#'   For reproducibility, use the same R RNG settings.
+#' @details Returning \code{NULL} from either callback rejects the attempt.
+#'   An error from \code{realizer} also rejects the attempt. Errors from
+#'   \code{generator} are tracked separately, and the batch stops with the
+#'   first cause if all attempts fail in the generator. When a replication
+#'   has no successful attempt, it is counted as failed if every attempt
+#'   raised a generator error, or as rejected if any attempt was rejected.
 #' @return A \code{SyntheticMarketBatch} list with markets, seeds and
-#'   diagnostics. Its print method reports the requested, successful and
-#'   rejected replications and returns the batch invisibly.
+#'   diagnostics. Markets stay in requested order, with \code{NULL} entries
+#'   for unsuccessful replications. \code{seeds} gives the last attempted
+#'   seed for each replication. Diagnostics give the base seed, schedule,
+#'   and attempted seeds by replication (\code{attempt_seeds}).
+#'   \code{rejection_reasons} and \code{generator_error_reasons} contain
+#'   seed-named vectors for each replication. \code{n_failed} counts
+#'   replications with only generator errors, and \code{n_generator_errors}
+#'   counts generator errors across all attempts. \code{rejection_rate}
+#'   divides rejected replications by requested replications.
+#'   The print method reports the counts and returns the batch invisibly.
 #' @export
 simulate_markets <- function(n, generator = fake_market, seed = NULL,
-                             max_attempts = 1L, realizer = NULL, ...) {
+                             max_attempts = 1L, realizer = NULL, ...,
+                             seed_schedule = c("sampled", "legacy")) {
     .antitrust_market_assert_scalar(n, "n", integer = TRUE)
     .antitrust_market_assert_scalar(max_attempts, "max_attempts", integer = TRUE)
     n <- as.integer(n); max_attempts <- as.integer(max_attempts)
@@ -451,35 +480,78 @@ simulate_markets <- function(n, generator = fake_market, seed = NULL,
     if (!is.null(realizer) && !is.function(realizer)) {
         stop("'realizer' must be NULL or a function")
     }
+    seed_schedule <- match.arg(seed_schedule)
+    n_slots <- as.double(n) * max_attempts
+    if (seed_schedule == "sampled" && n_slots > .antitrust_market_max_seed) {
+        stop("'n' times 'max_attempts' exceeds the number of available seeds")
+    }
     rng <- .antitrust_market_begin_rng(seed)
     on.exit(.antitrust_market_restore_rng(rng$had_seed, rng$old_seed), add = TRUE)
     base_seed <- rng$seed
-    markets <- vector("list", n); used_seeds <- vector("list", n)
-    rejection_reasons <- vector("list", n)
+    set.seed(base_seed)
+    scheduled_seeds <- if (seed_schedule == "sampled") {
+        sample.int(.antitrust_market_max_seed, n_slots,
+                   useHash = n_slots <= .antitrust_market_max_seed / 2)
+    }
+    markets <- vector("list", n)
+    seeds <- integer(n)
+    attempt_seeds <- rejection_reasons <- generator_error_reasons <- vector("list", n)
     for (i in seq_len(n)) {
-        reasons <- character()
+        tried <- integer()
+        reasons <- errors <- character()
         for (attempt in seq_len(max_attempts)) {
-            attempt_index <- (i - 1L) * max_attempts + attempt
-            draw_seed <- .antitrust_market_derived_seed(base_seed, attempt_index)
-            used_seeds[[i]] <- draw_seed
-            result <- tryCatch({
-                generated <- do.call(generator, c(list(seed = draw_seed), list(...)))
-                if (is.null(realizer)) generated else realizer(generated)
-            }, error = function(e) e)
-            if (!inherits(result, "error")) {
+            draw_seed <- if (seed_schedule == "legacy") {
+                .antitrust_market_derived_seed(base_seed, (i - 1) * max_attempts + attempt)
+            } else {
+                scheduled_seeds[(attempt - 1) * n + i]
+            }
+            tried <- c(tried, draw_seed)
+            generated <- tryCatch(
+                do.call(generator, c(list(seed = draw_seed), list(...))),
+                error = identity)
+            if (inherits(generated, "error")) {
+                errors[as.character(draw_seed)] <- conditionMessage(generated)
+                next
+            }
+            if (is.null(generated)) {
+                reasons[as.character(draw_seed)] <- "generator returned NULL"
+                next
+            }
+            result <- if (is.null(realizer)) generated else {
+                tryCatch(realizer(generated), error = identity)
+            }
+            if (inherits(result, "error")) {
+                reasons[as.character(draw_seed)] <- conditionMessage(result)
+            } else if (is.null(result)) {
+                reasons[as.character(draw_seed)] <- "realizer returned NULL"
+            } else {
                 markets[[i]] <- result
                 break
             }
-            reasons <- c(reasons, conditionMessage(result))
         }
+        seeds[i] <- draw_seed
+        attempt_seeds[[i]] <- tried
         rejection_reasons[[i]] <- reasons
+        generator_error_reasons[[i]] <- errors
     }
-    rejected <- vapply(markets, is.null, logical(1))
+    generator_errors <- lengths(generator_error_reasons)
+    failed <- generator_errors == lengths(attempt_seeds)
+    if (all(failed)) {
+        stop("All ", sum(generator_errors), " generator attempts failed. First error at seed ",
+             attempt_seeds[[1L]][1L], ": ", generator_error_reasons[[1L]][1L],
+             call. = FALSE)
+    }
+    unsuccessful <- vapply(markets, is.null, logical(1))
+    rejected <- unsuccessful & !failed
     structure(list(
-        markets = markets, seeds = unlist(used_seeds, use.names = FALSE),
-        diagnostics = list(n_requested = n, n_success = sum(!rejected),
+        markets = markets, seeds = seeds,
+        diagnostics = list(n_requested = n, n_success = sum(!unsuccessful),
                            n_rejected = sum(rejected), rejection_rate = mean(rejected),
-                           rejection_reasons = rejection_reasons, base_seed = base_seed,
+                           n_failed = sum(failed), n_generator_errors = sum(generator_errors),
+                           rejection_reasons = rejection_reasons,
+                           generator_error_reasons = generator_error_reasons,
+                           attempt_seeds = attempt_seeds, base_seed = base_seed,
+                           seed_schedule = seed_schedule,
                            max_attempts = max_attempts, realized = !is.null(realizer))
     ), class = c("SyntheticMarketBatch", "list"))
 }
@@ -491,5 +563,9 @@ print.SyntheticMarketBatch <- function(x, ...) {
     cat("  requested: ", d$n_requested, "\n", sep = "")
     cat("  successful: ", d$n_success, "\n", sep = "")
     cat("  rejected: ", d$n_rejected, " (", format(d$rejection_rate), ")\n", sep = "")
+    if (isTRUE(d$n_failed > 0L)) cat("  failed: ", d$n_failed, "\n", sep = "")
+    if (isTRUE(d$n_generator_errors > 0L)) {
+        cat("  generator errors: ", d$n_generator_errors, "\n", sep = "")
+    }
     invisible(x)
 }

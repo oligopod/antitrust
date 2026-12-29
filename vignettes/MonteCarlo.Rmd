@@ -183,8 +183,9 @@ check_result <- function(baseline, result, s, a, wtp, gain) {
 
 `simulate_markets()` calls `draw_market()` to generate inputs and
 `run_draw()` to turn them into one row per scenario. We use 60 draws
-at each firm count and keep the seed for every row. Stop on a rejected
-draw so that difficult markets cannot silently disappear from the sample.
+at each firm count and keep the seed for every row. The legacy seed schedule
+reproduces the draws used for these figures. Stop on an unsuccessful draw
+so that difficult markets cannot silently disappear from the sample.
 
 ```{r batch}
 savings <- (0:4) / 20
@@ -197,10 +198,14 @@ run_draw <- function(d) {
 }
 run_group <- function(k, seed) {
   b <- simulate_markets(n = 60, seed = seed, firms = k,
-    generator = draw_market, realizer = run_draw)
+    generator = draw_market, realizer = run_draw, seed_schedule = "legacy")
   failed <- which(vapply(b$markets, is.null, logical(1)))
-  if (length(failed)) stop("Failed seed ", b$seeds[failed[1]], ": ",
-                            b$diagnostics$rejection_reasons[[failed[1]]])
+  if (length(failed)) {
+    i <- failed[1]
+    reasons <- c(b$diagnostics$rejection_reasons[[i]],
+                 b$diagnostics$generator_error_reasons[[i]])
+    stop("Failed seed ", b$seeds[i], ": ", paste(reasons, collapse = "; "))
+  }
   rows <- Map(function(m, id) data.frame(firms = k, seed = id, m),
               b$markets, b$seeds)
   do.call(rbind, rows)

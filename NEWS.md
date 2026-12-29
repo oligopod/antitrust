@@ -1,3 +1,14 @@
+# antitrust 1.0.1.9029
+
+- Advance the caller's RNG stream for implicit synthetic-market seeds.
+  Explicit seeds preserve the caller's RNG state.
+- Sample batch attempt seeds without replacement to avoid systematic
+  overlap between adjacent base seeds. Use `seed_schedule = "legacy"`
+  to replay batches built with consecutive seed offsets.
+- Record generator errors separately from rejected draws in
+  `simulate_markets()`, and report the first cause when every attempt
+  fails in the generator.
+
 # antitrust 1.0.1.9028
 
 - Add logitAggregate() to solve batches of open flat Logit Bertrand

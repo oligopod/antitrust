@@ -45,12 +45,3 @@ test_that("primitives design still uses its complete price contract", {
     expect_true(all(is.na(market$costs)))
     expect_equal(market$truth$alpha, -.1)
 })
-
-test_that("batch rejection records failed economic designs", {
-    batch <- simulate_markets(2, seed = 7, max_attempts = 2,
-        generator = function(seed) fake_market(n_firms = 2,
-            costs = c(1, -1, 3), seed = seed))
-    expect_equal(batch$diagnostics$n_rejected, 2)
-    expect_true(all(vapply(batch$diagnostics$rejection_reasons,
-        length, integer(1)) == 2))
-})

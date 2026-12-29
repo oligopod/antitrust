@@ -1260,7 +1260,8 @@ screen_market <- function(fit) {
 batch <- simulate_markets(
   n = 20, generator = synthetic_market, realizer = screen_market,
   demand = "logit", supply = "bertrand", n_firms = 3, n_products = 1,
-  cost_rule = "uniform", cost_range = c(50, 100), seed = 101
+  cost_rule = "uniform", cost_range = c(50, 100), seed = 101,
+  seed_schedule = "legacy"
 )
 print(batch)
 sim_summary <- as.data.frame(do.call(rbind, Filter(Negate(is.null), batch$markets)))
@@ -1269,7 +1270,8 @@ round(cor(sim_summary[c("delta_hhi", "cmcr_pct")],
           sim_summary[c("merging_price_pct", "market_price_pct")]), 2)
 ```
 
-The seeded batch produces results for all 20 draws. The largest scaled
+The legacy seed schedule reproduces the 20 draws for this example, and
+all 20 produce results. The largest scaled
 residual is `r format(max(sim_summary$max_scaled_foc), digits = 2, scientific = TRUE)`
 in this run, so the simulated prices closely satisfy the first-order
 conditions. In this batch, concentration changes track the market-basket

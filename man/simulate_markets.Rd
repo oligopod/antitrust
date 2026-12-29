@@ -11,27 +11,56 @@ simulate_markets(
   seed = NULL,
   max_attempts = 1L,
   realizer = NULL,
-  ...
+  ...,
+  seed_schedule = c("sampled", "legacy")
 )
 }
 \arguments{
 \item{n}{Number of requested replications.}
 
-\item{generator}{A function such as \code{\link{fake_market}}.}
+\item{generator}{A function such as \code{\link{fake_market}} that accepts
+an integer \code{seed} argument.}
 
-\item{seed}{Optional base integer seed.}
+\item{seed}{Optional base integer seed. An explicit seed preserves the
+caller's RNG state. With \code{NULL}, one base seed is drawn from the
+caller's RNG.}
 
 \item{max_attempts}{Maximum attempts per requested replication.}
 
 \item{realizer}{Optional model-specific function applied to each market.}
 
 \item{...}{Arguments passed to \code{generator}.}
+
+\item{seed_schedule}{Use \code{"sampled"} to sample integer seeds without
+replacement from the base seed for all \code{n * max_attempts} slots,
+assigning first attempts before second attempts, and so on. A retry
+in one replication cannot change another
+replication's assigned seed. Batches with different base seeds can
+share seeds by chance. Use \code{"legacy"} with the original base seed
+and \code{max_attempts} to replay the former consecutive seed schedule.
+For reproducibility, use the same R RNG settings.}
 }
 \value{
 A \code{SyntheticMarketBatch} list with markets, seeds and
-  diagnostics. Its print method reports the requested, successful and
-  rejected replications and returns the batch invisibly.
+  diagnostics. Markets stay in requested order, with \code{NULL} entries
+  for unsuccessful replications. \code{seeds} gives the last attempted
+  seed for each replication. Diagnostics give the base seed, schedule,
+  and attempted seeds by replication (\code{attempt_seeds}).
+  \code{rejection_reasons} and \code{generator_error_reasons} contain
+  seed-named vectors for each replication. \code{n_failed} counts
+  replications with only generator errors, and \code{n_generator_errors}
+  counts generator errors across all attempts. \code{rejection_rate}
+  divides rejected replications by requested replications.
+  The print method reports the counts and returns the batch invisibly.
 }
 \description{
 Generate deterministic synthetic-market replications
+}
+\details{
+Returning \code{NULL} from either callback rejects the attempt.
+  An error from \code{realizer} also rejects the attempt. Errors from
+  \code{generator} are tracked separately, and the batch stops with the
+  first cause if all attempts fail in the generator. When a replication
+  has no successful attempt, it is counted as failed if every attempt
+  raised a generator error, or as rejected if any attempt was rejected.
 }
