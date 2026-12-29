@@ -1,3 +1,8 @@
+# antitrust 1.0.1.9030
+
+- Calculate solved capacity Logit margins from stored prices and effective
+  costs, including for slack products with a capacity-constrained sibling.
+
 # antitrust 1.0.1.9029
 
 - Advance the caller's RNG stream for implicit synthetic-market seeds.

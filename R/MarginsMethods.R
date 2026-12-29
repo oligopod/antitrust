@@ -27,6 +27,11 @@
 #'   retention; see \code{\link{calcMC}}. Calibration can imply margins
 #'   different from the observed moments. Compare like units when checking
 #'   the fit.
+#'   For \code{LogitCap}, binding products use supplied margins in the
+#'   calibration baseline. Counterfactual margins use stored prices and
+#'   effective costs for all active products, including when a solved outcome
+#'   becomes the baseline for the next step. In those states, proportional
+#'   margins at a zero price and margins for inactive products are missing.
 #' @seealso Compare observed and fitted margins under \dQuote{Calibration fit and diversion} in \code{vignette("Workflow", package = "antitrust")}.
 #' \code{\link{calcMC}}, \code{\link{calcDiagnostics}},
 #'   \code{\link{calcProducerSurplus}}
@@ -478,19 +483,26 @@ setMethod(
   f = "calcMargins",
   signature = "LogitCap",
   definition = function(object, pre = TRUE, level = FALSE) {
-    margins <- object@margins # capacity-constrained margins not identified -- use supplied margins
-
-    if (pre) {
-      capacities <- object@capacitiesPre
-      prices <- object@pricePre
-      owner <- object@ownerPre
-    } else {
-      capacities <- object@capacitiesPost
-      prices <- object@pricePost
-      owner <- object@ownerPost
+    previous <- attr(object, "antitrust_subset_pre", exact = TRUE)
+    if (!pre || !is.null(previous)) {
+      # Capacity constraints change the pricing FOCs, including those of
+      # slack products with a constrained sibling. Use the realized markup
+      # against effective cost throughout the solved portfolio.
+      active <- if (pre) previous else object@subset
+      prices <- (if (pre) object@pricePre else object@pricePost)[active]
+      costs <- (if (pre) object@mcPre else object@mcPost)[active]
+      margin <- if (object@output) prices - costs else costs - prices
+      if (!level) margin <- margin / ifelse(prices == 0, NA_real_, prices)
+      result <- rep(NA_real_, length(active))
+      result[active] <- margin
+      return(result)
     }
 
-
+    # A binding baseline capacity does not identify its product's margin.
+    margins <- object@margins
+    capacities <- object@capacitiesPre
+    prices <- object@pricePre
+    owner <- object@ownerPre
     quantities <- calcQuantities(object, pre = pre)
     constrained <- abs(capacities - quantities) < 1e-5
     level_override <- NULL
