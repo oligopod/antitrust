@@ -1,9 +1,12 @@
 #' InBev and Anheuser-Busch in Buffalo-Rochester
 #'
 #' How would beer prices change if InBev retained Labatt USA when it bought
-#' Anheuser-Busch? \insertCite{romeo2012;textual}{antitrust} simulated this merger with mixed Logit
-#' demand. The example fits a simple Logit model to the reported brands
-#' and compares the predicted price changes.
+#' Anheuser-Busch? Both simulations predict the largest increases among the
+#' merging brands for Labatt's and Labatt's Light. Holding marginal costs
+#' fixed, simple Logit predicts increases of 5.34 and 4.64 percent. The
+#' mixed Logit study predicts 3.48 and 3.46 percent. The study covers
+#' more products and allows richer substitution.
+#'
 #' The DOJ announced the Labatt USA divestiture on November 14, 2008.
 #' The \href{https://www.justice.gov/atr/case-document/file/499376/dl}{final judgment}
 #' was filed on August 11, 2009.
@@ -27,14 +30,6 @@
 #' index. This normalization determines the units of the index. The implied
 #' relative prices depend on the Logit restriction. No dollar prices are
 #' observed here. Changing the common scale leaves percentage effects intact.
-#'
-#' With marginal costs held fixed, the two Labatt brands have the largest
-#' price increases among the merging brands in both simulations. The simple
-#' Logit example predicts increases of 5.34 and 4.64 percent for Labatt's and
-#' Labatt's Light, compared with 3.48 and 3.46 percent in the paper. The paper
-#' uses 163 products and richer substitution patterns, so both substitution
-#' and product coverage can contribute to the gap. Only the paper's
-#' premerger shares and margins enter the fit.
 #'
 #' @format A data frame with 23 rows and 7 columns. \code{brand} names the beer.
 #' \code{ownerPre} and \code{ownerPost} identify its brewer before and after
@@ -60,10 +55,13 @@
 
 #' Arch Coal, North Rochelle and the sale of Buckskin
 #'
-#' The example simulates Arch's acquisition of Triton's North Rochelle mine
-#' alongside the transfer of Buckskin to Kiewit.
-#' How does the price response depend on whether utilities can switch into
-#' or out of buying Powder River Basin coal?
+#' How would the price of Powder River Basin coal change after Arch
+#' acquires North Rochelle and sells Buckskin to Kiewit? When demand is
+#' least responsive, the model predicts a 2.73 percent increase. That
+#' calibration also implies a 91 percent margin for Peabody, leaving
+#' little room for production and delivery costs. Using the elasticity
+#' that allows utilities to switch into or out of basin coal gives a
+#' 0.23 percent increase and a 13.5 percent margin for Peabody.
 #'
 #' @details
 #' The example treats the 11 active Southern Powder River Basin mines as
@@ -77,22 +75,14 @@
 #' Basin coal using 1983-98 data. They report an elasticity of -0.33 for
 #' purchases by existing customers and -2.23 when including the decision
 #' whether to buy from the basin. The attribute name \code{includingEntry}
-#' refers to utilities starting to buy basin coal. The mines are the
-#' same in both scenarios.
-#' Both estimates cover a broader area and an earlier period than the mine
-#' data. The reported -2.23 differs from the calculation using the printed
-#' semi-elasticities. See the
-#' \href{https://github.com/oligopod/antitrust/blob/master/data-raw/merger-evidence.R}{source note}.
+#' refers to utilities starting to buy basin coal. The set of mines is
+#' the same in both scenarios. Both estimates cover a broader area and
+#' an earlier period than the mine data.
 #'
-#' The model sets the initial delivered price to 100 and includes delivery
-#' in marginal cost. With no capacity constraint binding initially, each
-#' firm's proportional margin equals its output share divided by the
-#' absolute demand elasticity. At -0.33, Peabody's implied margin is
-#' 91 percent, leaving less than 9 of the 100 price units for marginal
-#' production and delivery costs. At -2.23 its margin is 13.5 percent.
-#' The predicted market price increases are 2.73 and 0.23 percent,
-#' respectively. The larger increase relies on the demand estimate that
-#' leaves Peabody little room for production and delivery costs.
+#' The model sets the initial delivered price index to 100 and includes
+#' delivery in marginal cost. With no capacity constraint binding at the
+#' baseline, each firm's proportional margin equals its output share
+#' divided by the absolute value of the demand elasticity.
 #'
 #' The model measures how each firm changes its output independently under
 #' Cournot competition. The FTC argued that the transaction would make it

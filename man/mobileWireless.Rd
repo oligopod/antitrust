@@ -26,16 +26,6 @@ network operator. How much the merger affects prices depends on whether
 DISH would have entered the market anyway.
 }
 \details{
-The Antitrust Logit Model (\code{alm}) starts with shares among the four carriers.
-T-Mobile's accounting margin and a market elasticity of -0.3 suffice
-to infer the Logit price coefficient and the share choosing the
-outside option. The model uses the same price coefficient for every
-carrier, so the other three margins provide a check on the fit.
-For Verizon it implies a 39.2 percent margin against a 60.5 percent
-accounting proxy. The 21.3 percentage point gap can reflect the shared
-price coefficient, differences between economic and accounting margins,
-or both.
-
 DISH enters with Sprint's mean utility and marginal cost.
 Both comparisons use the same postmerger prices. In the first
 (\code{induced}), DISH enters only if the merger occurs. In the second
@@ -47,6 +37,16 @@ with induced entry and 4.0 and 5.2 percent with DISH already present.
 Entry in the no-merger scenario lowers the baseline prices and raises
 the measured merger effects. The authors' separate analysis of entry
 incentives rules out induced entry under their calibration.
+
+The Antitrust Logit Model (\code{alm}) starts with shares among the four carriers.
+T-Mobile's accounting margin and a market elasticity of -0.3 suffice
+to infer the Logit price coefficient and the share choosing the
+outside option. The model uses the same price coefficient for every
+carrier, so the other three margins provide a check on the fit.
+For Verizon it implies a 39.2 percent margin against a 60.5 percent
+accounting proxy. The 21.3 percentage point gap can reflect the shared
+price coefficient, differences between economic and accounting margins,
+or both.
 
 On April 1, 2020, a federal court entered the DOJ settlement requiring
 divestitures to DISH.

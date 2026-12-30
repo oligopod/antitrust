@@ -49,9 +49,10 @@ graphical interface (\pkg{competitiontoolbox}).
 \examples{
 fit <- calibrate("logit", "bertrand", prices = c(2, 2.2, 2.5),
   shares = c(.35, .25, .20), margins = c(.40, .35, .30),
-  ownerPre = c("A", "B", "C"), insideSize = 100)
+  ownerPre = c("A", "B", "C"), labels = c("A", "B", "C"), insideSize = 100)
 result <- simulate(fit, counterfactual(ownership = c("A", "A", "C")))
-calcPrices(result, pre = FALSE)
+data.frame(product = c("A", "B", "C"),
+  priceChangePct = round(100 * calcPriceDelta(result), 2))
 }
 \seealso{
 Useful links:

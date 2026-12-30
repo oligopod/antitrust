@@ -183,8 +183,8 @@ result <- bargaining.logit(p, s, c(.184, .149, .125),
   ownerPre = c("A", "B", "C"), ownerPost = c("A", "A", "C"),
   bargpowerPre = rep(.35, 3), bargpowerPost = c(.5, .5, .35),
   insideSize = 100)
-calcMargins(result, pre = FALSE, level = FALSE)
-calcPriceDelta(result)
+round(cbind(postMarginPct = 100 * calcMargins(result, pre = FALSE, level = FALSE),
+  priceChangePct = 100 * calcPriceDelta(result)), 2)
 
 }
 \references{

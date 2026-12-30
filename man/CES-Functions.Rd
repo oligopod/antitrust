@@ -145,9 +145,6 @@ matrices. Element i,j is the weight on j's profit when choosing for i.}
 market in constructors accepting this flag. Nested CES uses the
 output-market equations.}
 
-\item{revenueRetentionPre}{For \code{ces.cournot}, optional positive product-level
-seller revenue retention rates used for calibration and both price equilibria.}
-
 \item{weights}{Nonnegative product weights, all one by default.}
 
 \item{normIndex}{Inside product whose mean value is normalized to one
@@ -196,6 +193,9 @@ flat ALM constructors, provide curvature then outside share.}
 
 \item{constraint}{TRUE (default) fits a common within-nest elasticity
 across multi-product nests; FALSE allows separate values.}
+
+\item{revenueRetentionPre}{For \code{ces.cournot}, optional positive product-level
+seller revenue retention rates used for calibration and both price equilibria.}
 }
 \value{
 \code{ces()}, \code{ces.alm()} and \code{ces.nests()} return
@@ -281,9 +281,10 @@ prices <- c(2.1, 2.5, 2.9)
 shares <- c(.22, .29, .24)
 margins <- 1 / (3 * (1 - shares) + shares)
 result <- ces(prices, shares, margins, ownerPre = c("A", "B", "C"),
-  ownerPost = c("A", "A", "C"), insideSize = 300)
-calcPriceDelta(result)
-calcShares(result, pre = FALSE, revenue = TRUE)
+  ownerPost = c("A", "A", "C"), labels = c("A", "B", "C"), insideSize = 300)
+data.frame(product = c("A", "B", "C"),
+  priceChangePct = round(100 * calcPriceDelta(result), 2),
+  postRevenueSharePct = round(100 * calcShares(result, pre = FALSE, revenue = TRUE), 2))
 
 }
 \references{

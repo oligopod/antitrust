@@ -165,9 +165,9 @@
 #' nested_fit <- pcaids.nests(shares, margins = margins,
 #'   knownElast = -3, mktElast = -1, nests = c("H", "L", "L"),
 #'   ownerPre = pre, ownerPost = post, priceStart = price_start, nestsParmStart = .5)
-#' calcPriceDelta(aids_fit)
-#' calcPriceDelta(pcaids_fit)
-#' calcPriceDelta(nested_fit)
+#' priceChangePct <- 100 * cbind(AIDS = calcPriceDelta(aids_fit),
+#'   PCAIDS = calcPriceDelta(pcaids_fit), nestedPCAIDS = calcPriceDelta(nested_fit))
+#' round(priceChangePct, 2)
 #'
 #' @include DiagnosticsMethods.R
 NULL

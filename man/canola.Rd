@@ -33,8 +33,10 @@ The Cournot model treats the crush margin as the price. The baseline
 margin of CAD 80 per tonne and the linear inverse demand intercept
 of CAD 300 imply a market elasticity of about -0.36. The example assumes
 each firm's marginal cost rises linearly from zero with its own output.
-Both Viterra and Louis Dreyfus expand in the planned 2025 scenario,
-and the two comparisons are conditional on their respective capacity plans.
+Viterra's planned capacity is almost four times its 2023 capacity.
+The merged firm then accounts for more of the output on which it earns
+a higher margin when it cuts production. Louis Dreyfus also expands,
+so the difference between scenarios reflects both capacity plans.
 If the higher crush margin falls entirely on farm prices, as assumed by
 the study, farmers receive CAD 3.44 or CAD 8.07 less per tonne, respectively.
 
@@ -45,15 +47,17 @@ on January 14, 2025.
 \href{https://www.canada.ca/en/transport-canada/news/2025/01/government-of-canada-announces-approval-of-bunge-global-sas-acquisition-of-viterra-limited.html}{Transport Canada}.
 }
 \examples{
-crushMarginCADPerTonne <- sapply(split(canola, canola$scenario), function(d) {
+crushMargins <- function(d) {
   price <- unique(d$prices)
   intercept <- unique(d$demandIntercept)
   marketElasticity <- -price / (intercept - price)
   result <- with(d, cournot(price, matrix(quantities, ncol = 1),
     mktElast = marketElasticity, ownerPre = ownerPre, ownerPost = ownerPost))
-  unname(calcPrices(result, pre = FALSE))
-})
-round(crushMarginCADPerTonne, 2)
+  after <- unname(calcPrices(result, pre = FALSE))
+  c(beforeCADPerTonne = price, afterCADPerTonne = after,
+    increaseCADPerTonne = after - price)
+}
+round(t(vapply(split(canola, canola$scenario), crushMargins, numeric(3))), 2)
 }
 \references{
 \insertAllCited{}

@@ -45,12 +45,15 @@ April 24, 2008 required separate negotiating teams for the hospitals.
 \href{https://www.ftc.gov/legal-library/browse/cases-proceedings/0110234-evanston-northwestern-healthcare-corporation-enh-medical-group-inc}{FTC case}.
 }
 \examples{
-before <- with(evanston, HHI(shares, ownerPre))
-after <- with(evanston, HHI(shares, ownerPost))
-hhiPoints <- c(before = before, after = after, change = after - before)
-hhiPoints
-retrospectivePricePct <- 100 * attr(evanston, "priceEffects")
-round(retrospectivePricePct, 1)
+# Grouped rivals contribute equally to each HHI and cancel in the difference.
+changeHHI <- with(evanston, HHI(shares, ownerPost) - HHI(shares, ownerPre))
+c(increaseHHIPoints = round(changeHHI))
+effects <- attr(evanston, "priceEffects")
+adjustments <- c("Refined diagnosis and severity", "Diagnosis groups", "Treatment cost weights")
+data.frame(adjustment = adjustments,
+  priceIncreasePct = 100 * effects[c("APDRGSOI", "DRG", "Weights")],
+  withLengthOfStayPct = 100 * effects[c("APDRGSOI_LOS", "DRG_LOS", "Weights_LOS")],
+  row.names = NULL)
 }
 \references{
 \insertAllCited{}

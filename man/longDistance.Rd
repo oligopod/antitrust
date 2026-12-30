@@ -18,47 +18,31 @@ The study is \insertCite{Werden1994;textual}{antitrust}. Market inputs come from
 longDistance
 }
 \description{
-\insertCite{Werden1994;textual}{antitrust} studied a hypothetical merger of AT&T and MCI, then the
-two largest US long-distance carriers. If MCI raised its rates, some
-customers might switch to AT&T, Sprint or a smaller carrier. Under
-common ownership, the merged firm would keep the customers who switched
-to AT&T.
+Why does the published simulation predict MCI's rates rising about
+26 percent, against about 5 percent for AT&T? Under Logit, a carrier
+with a larger share attracts more of its smaller partner's lost
+customers than the smaller carrier attracts in return. When MCI raises
+its price, the merged firm recaptures more of the sales through AT&T.
 }
 \details{
-Fitting both carriers' rounded margins gives a predicted MCI price
-increase of 26.11 percent, close to the published 26.12 percent.
-Fitting AT&T's margin alone gives a 26.19 percent increase and
-implies a baseline MCI margin of 25.73 percent.
-
-Both calibrations use the Antitrust Logit Model (\code{alm}) with
-a market elasticity of -0.7 and margin data to estimate the outside
-share and price sensitivity. The two input margins themselves come
-from a Logit model. The close fit checks internal consistency and
-provides no independent evidence about costs.
+The Antitrust Logit Model (\code{alm}) uses the two reported margins and
+a market elasticity of -0.7 to recover price sensitivity and the outside
+share. The margins themselves come from a Logit fit. The example shows
+the demand substitution and price effects implied by those inputs.
 
 This hypothetical merger has no agency decision or decision date.
 }
 \examples{
 d <- longDistance
-fitCalls <- function(m) {
-  antitrust::calibrate("logit", "bertrand", variant = "alm", prices = d$prices,
-    shares = d$shares, ownerPre = d$ownerPre, labels = d$product,
-    margins = m, mktElast = -0.7)
-}
-att <- fitCalls(ifelse(d$product == "ATT", d$margins, NA_real_))
-both <- fitCalls(d$margins)
-marginPct <- 100 * cbind(reference = d$margins, attOnly = calcMargins(att),
-  both = calcMargins(both))
-round(marginPct, 2)
-
-# Percentage price increases for the two parties in the published simulation.
-deal <- counterfactual(ownership = d$ownerPost)
-parties <- match(c("ATT", "MCI"), d$product)
-priceChangePct <- cbind(published = c(4.86, 26.12),
-  attOnly = 100 * calcPriceDelta(simulate(att, deal))[parties],
-  both = 100 * calcPriceDelta(simulate(both, deal))[parties])
-rownames(priceChangePct) <- d$product[parties]
-round(priceChangePct, 2)
+fit <- with(d, antitrust::calibrate("logit", "bertrand", variant = "alm",
+  prices = prices, shares = shares, ownerPre = ownerPre, labels = product,
+  margins = margins, mktElast = -0.7))
+parties <- c("ATT", "MCI")
+toPartner <- diversion(fit, revenue = FALSE)[cbind(parties, rev(parties))]
+merged <- simulate(fit, counterfactual(ownership = d$ownerPost))
+data.frame(carrier = parties, diversionToPartnerPct = round(100 * toPartner, 1),
+  predictedPriceChangePct = round(100 * calcPriceDelta(merged)[match(parties, d$product)], 1),
+  publishedPriceChangePct = c(4.86, 26.12), row.names = NULL)
 }
 \references{
 \insertAllCited{}

@@ -52,7 +52,7 @@ Both single-account scenarios use the higher of the two banks'
 estimated marginal values of deposits. The model predicts a rate of
 0.377 percent at PNB's quality and 0.258 percent with improved quality.
 The data cannot tell us which quality assumption is more realistic.
-The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
+The \href{https://oligopod.github.io/ioverse/experiments/case-replication/pnb.html}{independent check}
 also varies the outside share.
 
 The extract lists 39 institutions by deposits, each with a distinct

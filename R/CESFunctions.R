@@ -134,9 +134,10 @@
 #' shares <- c(.22, .29, .24)
 #' margins <- 1 / (3 * (1 - shares) + shares)
 #' result <- ces(prices, shares, margins, ownerPre = c("A", "B", "C"),
-#'   ownerPost = c("A", "A", "C"), insideSize = 300)
-#' calcPriceDelta(result)
-#' calcShares(result, pre = FALSE, revenue = TRUE)
+#'   ownerPost = c("A", "A", "C"), labels = c("A", "B", "C"), insideSize = 300)
+#' data.frame(product = c("A", "B", "C"),
+#'   priceChangePct = round(100 * calcPriceDelta(result), 2),
+#'   postRevenueSharePct = round(100 * calcShares(result, pre = FALSE, revenue = TRUE), 2))
 #'
 #' @include BertrandFunctions.R
 NULL

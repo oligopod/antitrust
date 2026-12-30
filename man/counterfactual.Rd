@@ -158,18 +158,23 @@ fit <- synthetic_market("logit", "bertrand", n_firms = 2, n_products = 2,
 saving <- counterfactual(costs = c(-.05, -.05, 0, 0, 0))
 quality <- c(Prod2 = .08)
 together <- combine_counterfactuals(saving, counterfactual(quality = quality))
-calcPriceDelta(simulate(fit, together), levels = TRUE)
+# Unit price changes from applying both proposals together, in currency units.
+round(calcPriceDelta(simulate(fit, together), levels = TRUE), 2)
 # Let firms adjust to the saving before product 2 improves.
 path <- simulate(fit, add_step(saving, quality = quality))
-calcPriceDelta(result_at(path, 1), levels = TRUE)
+# Unit price changes for the first step alone, in currency units.
+round(calcPriceDelta(result_at(path, 1), levels = TRUE), 2)
 # Compare common ownership with integration into a single offering.
 market <- specify("logit", "bertrand", prices = c(3, 3.5, 4),
-  parameters = list(alpha = -1, meanval = c(2, 4, 3)), ownerPre = LETTERS[1:3])
-merger <- counterfactual(ownership = c(Prod2 = "A"))
-integrated <- add_step(merger, combine = list(products = c("Prod1", "Prod2"),
+  parameters = list(alpha = -1, meanval = c(2, 4, 3)), ownerPre = LETTERS[1:3],
+  labels = LETTERS[1:3])
+merger <- counterfactual(ownership = c(B = "A"))
+integrated <- add_step(merger, combine = list(products = c("A", "B"),
                                               label = "Combined"))
-compare(simulate(market, integrated), from = 1, to = 2, outcomes = "price",
-        market = FALSE)
+# Final unit prices for the surviving products, in currency units.
+path <- simulate(market, integrated)
+finalPrices <- calcPrices(result_at(path, 2), pre = FALSE)
+round(finalPrices[!is.na(finalPrices)], 2)
 }
 \seealso{
 \code{\link{simulate}}, \code{\linkS4class{CounterfactualPath}}

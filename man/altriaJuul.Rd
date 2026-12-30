@@ -19,37 +19,25 @@ See also \insertCite{levy2021;textual}{antitrust}.
 altriaJuul
 }
 \description{
-Altria stopped selling closed-system e-cigarettes and acquired a 35
-percent stake in JUUL Labs (JLI). The FTC challenged the arrangement.
-The illustrative simulation isolates the two effects. The minority
-investment costs consumers about 0.0076 units per potential buyer,
-compared with 0.0372 for exit alone, where one unit equals the common
-initial product price.
+What happens to concentration when Altria stops selling closed-system
+e-cigarettes? If its customers switch in proportion to remaining firms'
+sales, JUUL Labs (JLI) goes from 51 percent of unit sales to about
+57 percent. The reported firms' contribution to the
+Herfindahl-Hirschman Index (HHI) rises by about 652 points.
 }
 \details{
-The six reported shares sum to 0.959. The concentration calculation
-reallocates Altria's sales in proportion to the remaining firms' shares
-and omits the unreported fringe's contribution to the
-Herfindahl-Hirschman Index (HHI). This gives an increase of about
-652 HHI points, matching the FTC brief's calculation.
+The FTC challenged Altria's withdrawal and its 35 percent equity
+investment in JLI. The share calculation illustrates withdrawal alone.
+The six reported shares sum to 95.9 percent. The calculation
+reallocates sales across all remaining firms but leaves the unreported
+fringe's squares out of both HHI sums, following the FTC brief.
 
-The reported equity stake is 35 percent. The illustrative Logit model
-treats the unreported share as a single product and assumes equal prices
-of one, an outside share of 0.2 and a price coefficient of -4. For the
-investment scenario it assumes Altria weights JLI's profits by 0.35 and
-the original JLI owners retain 0.65 of JLI's profits and no interest in
-Altria's profits.
-
-Each row of \code{stake} identifies the firm setting a price. Each
-column identifies the product whose profit enters that decision.
-Only Altria puts weight on the other firm's profit. The 0.65 weight
-scales JLI's own profit without changing its own-price optimum.
-
-Positive compensating variation is the amount each potential buyer
-would need to offset the loss. The two simulations use a common
-baseline. Estimating their joint effect requires a counterfactual with
-both changes. Reproducing the expert's annual dollar loss would require
-actual prices and market size.
+A stake could affect prices while Altria still sells competing products
+if Altria puts weight on JLI's profits when it sets its own price. After
+Altria exits, a purely passive stake gives the same pricing equilibrium as
+exit alone in a price-setting model where JLI puts zero weight on Altria's
+profits and the stake changes neither control nor costs. The public shares
+alone do not identify demand sensitivity, markups or consumer losses.
 
 On June 30, 2023, after Altria relinquished its stake, the FTC vacated the
 administrative law judge's initial decision and dismissed the complaint.
@@ -57,32 +45,17 @@ administrative law judge's initial decision and dismissed the complaint.
 }
 \examples{
 d <- altriaJuul
-s <- d$shares
-reallocated <- s[-1] / (1 - s[1])
-sharePct <- 100 * cbind(reallocated, reported = d$afterExit[-1])
-rownames(sharePct) <- d$firm[-1]
-round(sharePct, 1)
-changeHHIPoints <- HHI(reallocated) - HHI(s)
-c(increaseHHIPoints = round(changeHHIPoints))
-firms <- c(d$firm, "Other")
-inside <- c(s, 1 - sum(s)) * 0.8
-# Invert Logit shares: mean utility at zero price equals log(inside / outside) minus alpha * price.
-fit <- antitrust::specify("logit", "bertrand", prices = rep(1, length(firms)),
-  ownerPre = firms, labels = firms, priceOutside = 0,
-  parameters = list(alpha = -4, meanval = log(inside / 0.2) + 4))
-stake <- diag(length(firms))
-dimnames(stake) <- list(firms, firms)
-stake["Altria", "JLI"] <- 0.35
-stake["JLI", "JLI"] <- 0.65
-minority <- simulate(fit, counterfactual(ownership = stake))
-withdrawal <- simulate(fit, counterfactual(exit = "Altria"))
-lossPerPotentialBuyer <- c(stakeOnly = CV(minority), exitOnly = CV(withdrawal))
-round(lossPerPotentialBuyer, 4)
+exits <- d$firm == "Altria"
+remainingShares <- d$shares[!exits] / (1 - d$shares[exits])
+data.frame(firm = d$firm[!exits], beforeSharePct = 100 * d$shares[!exits],
+  impliedAfterExitPct = round(100 * remainingShares, 1),
+  reportedAfterExitPct = 100 * d$afterExit[!exits])
+c(increaseInReportedFirmsHHIPoints = round(HHI(remainingShares) - HHI(d$shares)))
 }
 \references{
 \insertAllCited{}
 }
 \seealso{
-\code{\link{counterfactual}}, \code{\link{CV}}
+\code{\link{HHI}}, \code{\link{counterfactual}}
 }
 \keyword{datasets}

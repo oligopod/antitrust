@@ -25,26 +25,21 @@ model-derived margins), as transcribed in the
 beer
 }
 \description{
-This hypothetical merger combines Budweiser (Bud) and Old Style.
-The data come from Dominick's supermarkets in the Chicago area.
-Miller already sells both regular and light beer. The
-example asks how each brewer sets prices when customers who switch
-brands may still buy from the same brewer.
+Why does Budweiser's price rise more than twice as much as Old Style's
+in this hypothetical Chicago-area merger? Under Logit, about 18 percent
+of the sales Bud loses after a small price increase divert to Old Style,
+compared with 8 percent in the other direction. Common ownership lets
+Bud keep more of those lost sales. Simulated prices rise 6.61 percent
+for Bud and 3.17 percent for Old Style.
 }
 \details{
-Use \code{shares} for Logit and \code{revenueShares} for CES. Each set
-of shares sums to one, leaving no outside share. Rounding can cause
-small differences between the reported revenue shares and those
-calculated from prices and unit shares. The model treats each of the two
-residual categories as a separate firm.
-
-Under Logit, about 18 percent of the sales Bud loses from a small price
-increase divert to Old Style, compared with about 8 percent in the other
-direction. Common ownership lets Bud retain more of those lost sales.
-The model predicts price increases of 6.61 percent for Bud and 3.17
-percent for Old Style. The single price coefficient fits Bud's margin
-about 5 percentage points below the supplied value and Miller Lite's
-about 6 points above it.
+Use \code{shares} for Logit and \code{revenueShares} for CES. Both sum to one,
+leaving no outside share. Rounding can produce small discrepancies
+between the reported revenue shares and those calculated from prices
+and unit shares. Miller already sells regular and light beer, and the
+model treats each of the two residual categories as a separate firm.
+The single Logit price coefficient fits Bud's margin about 5 percentage
+points below the supplied value and Miller Lite's about 6 points above it.
 
 This hypothetical acquisition has no agency decision or decision date.
 The \href{https://oligopod.github.io/trade/articles/Reference.html}{trade tariff example}
@@ -53,7 +48,7 @@ uses the same beer data to study a different policy.
 \examples{
 fit <- with(beer, antitrust::calibrate("logit", "bertrand", prices = prices,
   shares = shares, margins = margins, ownerPre = ownerPre, labels = product))
-d <- diversion(fit)
+d <- diversion(fit, revenue = FALSE)
 round(100 * c(budToOldStyle = d["BUD", "OLD STYLE"],
               oldStyleToBud = d["OLD STYLE", "BUD"]), 2)
 result <- simulate(fit, counterfactual(ownership = beer$ownerPost))

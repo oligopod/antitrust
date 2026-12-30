@@ -23,22 +23,20 @@ See also \insertCite{fox2025;textual}{antitrust}.
 krogerAlbertsons
 }
 \description{
-Kroger proposed to acquire Albertsons and sell some stores to C&S. The
-two chains competed in local grocery markets across Washington state.
-The expert reported that the merger with the proposed divestitures
-would increase the Herfindahl-Hirschman Index (HHI) by 1,033 points
-in northeast Seattle and 360 points in west Tacoma. The expert's
-remedy table omits Port Townsend.
+How much concentration would remain if Kroger and Albertsons sold
+some stores to C&S? The expert's postmerger Herfindahl-Hirschman Index
+(HHI) falls from 9,585 to 5,881 in northeast Seattle and from 6,866
+to 4,015 in west Tacoma. With the sales, the index still rises by
+1,033 and 360 points from the respective premerger levels.
+The expert's remedy table omits Port Townsend.
 }
 \details{
-The example computes the change in HHI with and without the proposed
-divestitures, assuming the stores sold to C&S retain their sales. Other
-firms' shares stay fixed in the calculation, so their contributions to
-the index cancel. The rounded shares imply increases with divestitures
-of 1,008 and 360 points, respectively.
-
-The price estimates are approximate readings from a pricing pressure
-chart for the merger without divestitures.
+Without divestitures, the expert's pricing pressure chart shows
+larger implied price increases for Kroger than for Albertsons in
+all three markets. Both chains' largest increases are in Port
+Townsend, where the unremedied HHI reaches 10,000. These estimates
+are approximate readings of the chart. The concentration estimates
+with divestitures do not supply corresponding price effects.
 
 On December 10, 2024, a Washington state court permanently blocked the
 merger and a federal court granted the FTC a preliminary injunction. The FTC
@@ -49,16 +47,13 @@ dismissed its administrative complaint on December 27, 2024.
 }
 \examples{
 d <- krogerAlbertsons
-# Compute only the changing contributions, in HHI points.
-change <- function(a, k, retained, divested) {
-  before <- HHI(c(a, k))
-  c(merger = HHI(c(a + k)) - before,
-    remedy = if (is.na(divested)) NA else HHI(c(retained, divested)) - before)
-}
-estimates <- with(d, t(mapply(change, albertsons, kroger, retained, divested)))
-data.frame(market = d$market, reportedMerger = d$deltaHHI,
-  fromRoundedShares = estimates[, "merger"], reportedWithRemedy = d$remedyDelta,
-  withRemedyFromRoundedShares = estimates[, "remedy"])
+# Concentration outcomes use the expert's reported HHI levels and changes.
+with(d, data.frame(market, beforeHHI = postHHI - deltaHHI,
+  mergerHHI = postHHI, withDivestituresHHI = remedyHHI,
+  increaseWithDivestituresHHI = remedyDelta))
+# The published chart covers the merger without divestitures.
+with(d, data.frame(market, albertsonsPriceIncreasePct = 100 * albertsonsEffect,
+  krogerPriceIncreasePct = 100 * krogerEffect))
 }
 \references{
 \insertAllCited{}

@@ -124,19 +124,31 @@
 #' @examples
 #' d <- pancakeSyrup
 #' w <- with(d, prices * shares)
-#' relativeChange <- function(brand) {
+#' merger <- function(brand) {
 #'   i <- match(brand, d$product)
 #'   fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
 #'     shares = w / sum(w), ownerPre = ownerPre, labels = product,
 #'     knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
-#'   result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-#'   ratio <- 1 + calcPriceDelta(result)
+#'   simulate(fit, counterfactual(ownership = d$ownerPost))
+#' }
+#' logCabin <- merger("LogCabin")
+#' butterworth <- merger("MrsButterworth")
+#'
+#' # Compare baseline price sensitivity and margins before interpreting the merger.
+#' baseline <- function(x) {
+#'   c(butterworthElasticity = elast(x, pre = TRUE)["MrsButterworth", "MrsButterworth"],
+#'     logCabinMarginPct = 100 * calcMargins(x, pre = TRUE)[["LogCabin"]])
+#' }
+#' round(rbind(usingLogCabin = baseline(logCabin),
+#'   usingMrsButterworth = baseline(butterworth)), 2)
+#'
+#' relativePct <- function(x) {
+#'   ratio <- 1 + calcPriceDelta(x)
 #'   100 * (ratio / ratio[d$product == "Private"] - 1)
 #' }
 #' data.frame(brand = d$product, studyPct = round(100 * expm1(d$effect), 2),
-#'   usingLogCabinPct = round(relativeChange("LogCabin"), 2),
-#'   usingMrsButterworthPct = round(relativeChange("MrsButterworth"), 2),
-#'   row.names = NULL)
+#'   usingLogCabinPct = round(relativePct(logCabin), 2),
+#'   usingMrsButterworthPct = round(relativePct(butterworth), 2), row.names = NULL)
 "pancakeSyrup"
 
 #' T-Mobile, Sprint and DISH entry
@@ -145,16 +157,6 @@
 #' they merged in 2020. The settlement aimed to help DISH become a fourth
 #' network operator. How much the merger affects prices depends on whether
 #' DISH would have entered the market anyway.
-#'
-#' The Antitrust Logit Model (\code{alm}) starts with shares among the four carriers.
-#' T-Mobile's accounting margin and a market elasticity of -0.3 suffice
-#' to infer the Logit price coefficient and the share choosing the
-#' outside option. The model uses the same price coefficient for every
-#' carrier, so the other three margins provide a check on the fit.
-#' For Verizon it implies a 39.2 percent margin against a 60.5 percent
-#' accounting proxy. The 21.3 percentage point gap can reflect the shared
-#' price coefficient, differences between economic and accounting margins,
-#' or both.
 #'
 #' DISH enters with Sprint's mean utility and marginal cost.
 #' Both comparisons use the same postmerger prices. In the first
@@ -167,6 +169,16 @@
 #' Entry in the no-merger scenario lowers the baseline prices and raises
 #' the measured merger effects. The authors' separate analysis of entry
 #' incentives rules out induced entry under their calibration.
+#'
+#' The Antitrust Logit Model (\code{alm}) starts with shares among the four carriers.
+#' T-Mobile's accounting margin and a market elasticity of -0.3 suffice
+#' to infer the Logit price coefficient and the share choosing the
+#' outside option. The model uses the same price coefficient for every
+#' carrier, so the other three margins provide a check on the fit.
+#' For Verizon it implies a 39.2 percent margin against a 60.5 percent
+#' accounting proxy. The 21.3 percentage point gap can reflect the shared
+#' price coefficient, differences between economic and accounting margins,
+#' or both.
 #'
 #' On April 1, 2020, a federal court entered the DOJ settlement requiring
 #' divestitures to DISH.
@@ -205,22 +217,16 @@
 
 #' AT&T and MCI long-distance services
 #'
-#' \insertCite{Werden1994;textual}{antitrust} studied a hypothetical merger of AT&T and MCI, then the
-#' two largest US long-distance carriers. If MCI raised its rates, some
-#' customers might switch to AT&T, Sprint or a smaller carrier. Under
-#' common ownership, the merged firm would keep the customers who switched
-#' to AT&T.
+#' Why does the published simulation predict MCI's rates rising about
+#' 26 percent, against about 5 percent for AT&T? Under Logit, a carrier
+#' with a larger share attracts more of its smaller partner's lost
+#' customers than the smaller carrier attracts in return. When MCI raises
+#' its price, the merged firm recaptures more of the sales through AT&T.
 #'
-#' Fitting both carriers' rounded margins gives a predicted MCI price
-#' increase of 26.11 percent, close to the published 26.12 percent.
-#' Fitting AT&T's margin alone gives a 26.19 percent increase and
-#' implies a baseline MCI margin of 25.73 percent.
-#'
-#' Both calibrations use the Antitrust Logit Model (\code{alm}) with
-#' a market elasticity of -0.7 and margin data to estimate the outside
-#' share and price sensitivity. The two input margins themselves come
-#' from a Logit model. The close fit checks internal consistency and
-#' provides no independent evidence about costs.
+#' The Antitrust Logit Model (\code{alm}) uses the two reported margins and
+#' a market elasticity of -0.7 to recover price sensitivity and the outside
+#' share. The margins themselves come from a Logit fit. The example shows
+#' the demand substitution and price effects implied by those inputs.
 #'
 #' This hypothetical merger has no agency decision or decision date.
 #'
@@ -234,25 +240,15 @@
 #' @seealso \code{\link{calibrate}}
 #' @examples
 #' d <- longDistance
-#' fitCalls <- function(m) {
-#'   antitrust::calibrate("logit", "bertrand", variant = "alm", prices = d$prices,
-#'     shares = d$shares, ownerPre = d$ownerPre, labels = d$product,
-#'     margins = m, mktElast = -0.7)
-#' }
-#' att <- fitCalls(ifelse(d$product == "ATT", d$margins, NA_real_))
-#' both <- fitCalls(d$margins)
-#' marginPct <- 100 * cbind(reference = d$margins, attOnly = calcMargins(att),
-#'   both = calcMargins(both))
-#' round(marginPct, 2)
-#'
-#' # Percentage price increases for the two parties in the published simulation.
-#' deal <- counterfactual(ownership = d$ownerPost)
-#' parties <- match(c("ATT", "MCI"), d$product)
-#' priceChangePct <- cbind(published = c(4.86, 26.12),
-#'   attOnly = 100 * calcPriceDelta(simulate(att, deal))[parties],
-#'   both = 100 * calcPriceDelta(simulate(both, deal))[parties])
-#' rownames(priceChangePct) <- d$product[parties]
-#' round(priceChangePct, 2)
+#' fit <- with(d, antitrust::calibrate("logit", "bertrand", variant = "alm",
+#'   prices = prices, shares = shares, ownerPre = ownerPre, labels = product,
+#'   margins = margins, mktElast = -0.7))
+#' parties <- c("ATT", "MCI")
+#' toPartner <- diversion(fit, revenue = FALSE)[cbind(parties, rev(parties))]
+#' merged <- simulate(fit, counterfactual(ownership = d$ownerPost))
+#' data.frame(carrier = parties, diversionToPartnerPct = round(100 * toPartner, 1),
+#'   predictedPriceChangePct = round(100 * calcPriceDelta(merged)[match(parties, d$product)], 1),
+#'   publishedPriceChangePct = c(4.86, 26.12), row.names = NULL)
 "longDistance"
 
 #' Bunge and Viterra canola crushing
@@ -267,8 +263,10 @@
 #' margin of CAD 80 per tonne and the linear inverse demand intercept
 #' of CAD 300 imply a market elasticity of about -0.36. The example assumes
 #' each firm's marginal cost rises linearly from zero with its own output.
-#' Both Viterra and Louis Dreyfus expand in the planned 2025 scenario,
-#' and the two comparisons are conditional on their respective capacity plans.
+#' Viterra's planned capacity is almost four times its 2023 capacity.
+#' The merged firm then accounts for more of the output on which it earns
+#' a higher margin when it cuts production. Louis Dreyfus also expands,
+#' so the difference between scenarios reflects both capacity plans.
 #' If the higher crush margin falls entirely on farm prices, as assumed by
 #' the study, farmers receive CAD 3.44 or CAD 8.07 less per tonne, respectively.
 #'
@@ -291,39 +289,34 @@
 #' @references \insertAllCited{}
 #' @seealso \code{\link{cournot}}
 #' @examples
-#' crushMarginCADPerTonne <- sapply(split(canola, canola$scenario), function(d) {
+#' crushMargins <- function(d) {
 #'   price <- unique(d$prices)
 #'   intercept <- unique(d$demandIntercept)
 #'   marketElasticity <- -price / (intercept - price)
 #'   result <- with(d, cournot(price, matrix(quantities, ncol = 1),
 #'     mktElast = marketElasticity, ownerPre = ownerPre, ownerPost = ownerPost))
-#'   unname(calcPrices(result, pre = FALSE))
-#' })
-#' round(crushMarginCADPerTonne, 2)
+#'   after <- unname(calcPrices(result, pre = FALSE))
+#'   c(beforeCADPerTonne = price, afterCADPerTonne = after,
+#'     increaseCADPerTonne = after - price)
+#' }
+#' round(t(vapply(split(canola, canola$scenario), crushMargins, numeric(3))), 2)
 "canola"
 
 #' United and Imperial refined sugar shipments
 #'
-#' US Sugar agreed to acquire Imperial Sugar, a rival supplier of refined
-#' sugar. Because United Sugars marketed US Sugar's output, the example
-#' combines United and Imperial in the bidding model. With the government's
-#' narrower Georgia Plus shares, the model predicts United's winning
-#' payment would rise by USD 1.83, compared with USD 1.36 using the
-#' broader Southeast shares.
+#' With the narrower Georgia Plus shipment shares, the model predicts
+#' United's winning payment to rise by 18.3 percent of its premerger
+#' markup. With the broader Southeast shares, it rises by 13.6 percent
+#' of that markup. United marketed US Sugar's output, so the simulation
+#' assigns United and Imperial to the same owner after the deal.
 #'
-#' The example pools imports, rescales the rounded shipment shares to sum
-#' to one and treats them as probabilities of winning a contract. A
-#' reported zero may represent a small positive share. The shipment shares
-#' come from the public trial exhibit. For illustration, the model assigns
-#' every supplier a payment of 100 dollars and gives United a conditional
-#' dollar markup of 10. The trial simulation also used state shares and
-#' confidential margins, which would be needed to reproduce its estimates.
-#'
-#' Here \code{normIndex} sets United's mean value to zero. Its markup
-#' conditional on winning sets the dollar scale. In the narrower market,
-#' doubling that markup raises the predicted increase in United's winning
-#' payment from 1.83 to 3.67 dollars. Doubling the common starting payment
-#' alone leaves the dollar change unchanged.
+#' The example treats rounded shipment shares as win probabilities and
+#' pools imports into one alternative. It omits reported zero shares,
+#' which may include small suppliers. A unit markup for United sets the
+#' scale for the payment change, and the common starting payment enters
+#' neither the dollar change nor its ratio to that markup. The trial
+#' simulation also used state shares and confidential margins. Those
+#' inputs are needed to reproduce its dollar estimates.
 #'
 #' A federal court declined to block the acquisition on September 23, 2022.
 #' The district court rejected both proposed markets as too narrow because
@@ -344,25 +337,20 @@
 #' @references \insertAllCited{}
 #' @seealso \code{\link{procurement}}
 #' @examples
-#' payment_changes <- function(shipments, markup = 10, payment = 100) {
-#'   d <- refinedSugar[shipments > 0, ]
-#'   shares <- shipments[shipments > 0]
+#' paymentChangePctOfMarkup <- function(shipments) {
+#'   keep <- shipments > 0
+#'   d <- refinedSugar[keep, ]
+#'   shares <- shipments[keep] / sum(shipments[keep])
+#'   # Choose one unit of premerger markup for United and a common reference payment.
 #'   fit <- with(d, antitrust::calibrate("logit", "auction2nd",
-#'     shares = shares / sum(shares), prices = rep(payment, nrow(d)),
-#'     margins = ifelse(product == "United", markup, NA_real_),
+#'     shares = shares, prices = rep(10, nrow(d)),
+#'     margins = ifelse(product == "United", 1, NA_real_),
 #'     ownerPre = ownerPre, labels = product, normIndex = match("United", product)))
 #'   merger <- simulate(fit, counterfactual(ownership = d$ownerPost))
-#'   calcPriceDelta(merger, levels = TRUE)[match(c("United", "Imperial"), d$product)]
+#'   100 * calcPriceDelta(merger, levels = TRUE)[["United"]]
 #' }
-#' # Dollar change in the winning payment under each geographic definition.
-#' paymentChangeUSD <- cbind(georgiaPlus = payment_changes(refinedSugar$narrow),
-#'   southeast = payment_changes(refinedSugar$broad))
-#' round(paymentChangeUSD, 2)
-#' # Change one dollar assumption at a time in the narrower market.
-#' sensitivityUSD <- cbind(base = paymentChangeUSD[, "georgiaPlus"],
-#'   doubleMarkup = payment_changes(refinedSugar$narrow, markup = 20),
-#'   doublePayment = payment_changes(refinedSugar$narrow, payment = 200))
-#' round(sensitivityUSD, 2)
+#' round(c(georgiaPlusPctOfMarkup = paymentChangePctOfMarkup(refinedSugar$narrow),
+#'   southeastPctOfMarkup = paymentChangePctOfMarkup(refinedSugar$broad)), 1)
 "refinedSugar"
 
 #' Post and TreeHouse private-label cereal concentration bounds
@@ -372,13 +360,15 @@
 #' cereal. The FTC alleged that the deal would combine the two largest US
 #' suppliers of private-label cereals.
 #'
-#' The FTC's public complaint withholds individual firms' shares but gives
-#' strict lower bounds. The postmerger Herfindahl-Hirschman Index (HHI)
-#' exceeds 5,000 and the increase exceeds 2,000 HHI points. The example
-#' tests two hypothetical sets of shares for
-#' TreeHouse, Post, Gilster-Mary Lee and a fourth competitor, in that
-#' order. Only the first set satisfies both bounds. The bounds alone cannot
-#' identify the actual shares or the merger's price effects.
+#' What do the public numbers reveal about the merging suppliers? The
+#' complaint withholds their individual shares but reports a postmerger
+#' Herfindahl-Hirschman Index (HHI) above 5,000 and an increase above
+#' 2,000 points. When two firms merge at fixed sales shares, the increase
+#' is 20,000 times the product of their shares as fractions. At any given
+#' combined share, that product is largest if the firms are equally sized.
+#' The reported increase therefore implies that the two firms together
+#' had more than 63 percent of sales. It leaves their individual shares and
+#' the price effect undetermined.
 #'
 #' Post and TreeHouse announced on January 13, 2020, that they had
 #' abandoned the deal. The FTC dismissed its complaint on January 16, 2020.
@@ -391,55 +381,41 @@
 #' @references \insertAllCited{}
 #' @seealso \code{\link{HHI}}
 #' @examples
-#' checkBounds <- function(s) {
-#'   pre <- HHI(s)
-#'   post <- HHI(s, c(1, 1, 2, 3))
-#'   increase <- post - pre
-#'   data.frame(postHHI = post, increaseHHI = increase,
-#'     satisfiesBounds = with(cerealBounds, post > postHHI && increase > deltaHHI))
-#' }
-#' rbind(first = checkBounds(c(.45, .30, .15, .10)),
-#'       second = checkBounds(c(.32, .28, .23, .17)))
+#' # Equal shares give the minimum combined share consistent with the HHI increase.
+#' combinedShareLowerBoundPct <- with(cerealBounds, 100 * sqrt(2 * deltaHHI / 10000))
+#' round(combinedShareLowerBoundPct, 1)
 "cerealBounds"
 
 #' Anthem and Cigna in national employer auctions
 #'
-#' Anthem and Cigna competed for contracts to provide health benefits to
-#' large national employers. When the insurers rank first and second, the
-#' runner-up limits the fee the winner can charge. Their proposed merger
-#' would remove that constraint. The example estimates that the merger
-#' would raise the firms' combined expected profit by 13 percent under
-#' flat Logit and 46 percent under nested Logit.
+#' How much does closer substitution raise the profit gain from the
+#' merger? In the study's second-score auction model, the combined
+#' insurers' expected profit rises about 13 percent under flat Logit
+#' and 46 percent under nested Logit. When Anthem and Cigna finish
+#' first and second, the runner-up limits the fee the winner can
+#' charge. Grouping them in one nest makes those close finishes more
+#' likely, increasing the value of removing the runner-up.
 #'
-#' The nested Logit model groups Anthem and Cigna in one nest and combines
-#' all other bidders into a single alternative. The example applies the
-#' paper's surplus formula to compare the merged firm's expected profit
-#' with the sum of the insurers' separate expected profits. The common
-#' scale factor cancels in the percentage change. In this auction model,
-#' employers lose the same dollar amount that the insurers gain.
-#' Converting that loss to a percentage fee increase requires baseline fees.
+#' The example evaluates the paper's expected-profit formula with the
+#' reported win shares and fitted dissimilarity parameter. The common
+#' markup scale cancels. Employers lose the same amount that the firms
+#' gain in this model. Baseline fees are needed to express the loss as
+#' a percentage fee increase.
 #'
-#' The example uses the paper's fitted \code{theta}. Under the runner-up
-#' assumption, flat Logit matches the 18 percent figure for Cigna replacing
-#' Anthem. Nested Logit matches the 61 percent figure for Anthem replacing
-#' Cigna but implies 38 percent in the reverse direction. One nest
-#' parameter cannot match both reported conditional frequencies. The
-#' \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/anthem.md}{independent check}
-#' examines the direction of the conditioning event in footnote 5.
-#' Evaluating the formula at the paper's fitted parameter uses the win
-#' shares directly. Calibrating with \code{auction2nd.logit.nests()}
-#' requires two observed margins, while these data contain one illustrative
-#' margin.
+#' The nested auction constructor \code{auction2nd.logit.nests()} calibrates
+#' the model using two observed margins. The public inputs here give only
+#' one illustrative margin. See the
+#' \href{https://oligopod.github.io/ioverse/experiments/case-replication/anthem.html}{replication notes}
+#' for the interpretation of the reported runner-up frequencies.
 #'
 #' A federal court blocked the merger on February 8, 2017. The D.C. Circuit
 #' affirmed on April 28, 2017.
 #' \href{https://www.justice.gov/atr/case/us-and-plaintiff-states-v-anthem-inc-and-cigna-corp}{DOJ case}.
 #'
 #' @format A three-row data frame. \code{product} identifies the bidder. \code{shares}
-#' are rounded win probabilities. \code{dollarMargin} treats Anthem's
-#' illustrative 24.50 dollars per month as a margin per win. The paper's
-#' intended convention is unclear. The percentage comparison does not use
-#' this margin. Other bidders' margins are missing.
+#' are rounded win probabilities. \code{dollarMargin} records the study's
+#' illustrative 24.50 dollars per month for Anthem. The example uses only
+#' shares and dissimilarity, so it needs no dollar margin or fee assumption.
 #' The attributes \code{theta} and \code{winAfterLoss} give the fitted
 #' within-nest dissimilarity parameter (one for flat Logit) and reported
 #' conditional win frequencies. The latter are interpreted as diversion
@@ -448,49 +424,41 @@
 #' @references \insertAllCited{}
 #' @seealso \code{\link{auction2nd.logit.nests}}, \code{\link{procurement}}
 #' @examples
-#' s <- anthemCigna$shares[1:2] / sum(anthemCigna$shares)
-#' total <- sum(s)
-#' profitGain <- function(theta) {
-#'   # Compare expected joint profit with the sum of expected standalone profits.
-#'   before <- -log1p(-total * (1 - (1 - s / total)^theta))
-#'   after <- -log1p(-total)
-#'   100 * (after / sum(before) - 1)
+#' d <- anthemCigna
+#' shares <- d$shares[d$product %in% c("Anthem", "Cigna")] / sum(d$shares)
+#' jointShare <- sum(shares)
+#' profitGainPct <- function(theta) {
+#'   # Expected profits from the study, in a common normalization.
+#'   separate <- -log1p(-jointShare * (1 - (1 - shares / jointShare)^theta))
+#'   combined <- -log1p(-jointShare)
+#'   100 * (combined / sum(separate) - 1)
 #' }
-#' theta <- attr(anthemCigna, "theta")
-#' profitGainPct <- c(flat = profitGain(1), nested = profitGain(theta))
-#' round(profitGainPct, 1)
-#'
-#' # Remove each winner in turn. Divide the other insurer's gain by the lost share.
-#' replacement <- function(theta) {
-#'   remaining <- total * (1 - s / total)^theta
-#'   newShare <- remaining / (remaining + 1 - total)
-#'   (newShare - rev(s)) / s
-#' }
-#' replacementPct <- 100 * cbind(reported = attr(anthemCigna, "winAfterLoss"),
-#'   flat = replacement(1), nested = replacement(theta))
-#' round(replacementPct, 1)
+#' round(c(flatLogitProfitGainPct = profitGainPct(1),
+#'   nestedLogitProfitGainPct = profitGainPct(attr(d, "theta"))), 1)
 "anthemCigna"
 
 #' H&R Block and TaxACT in digital tax preparation
 #'
-#' H&R Block proposed to acquire TaxACT in 2010. Both competed with
-#' Intuit's TurboTax to sell software to people preparing their own US tax
-#' returns. The government's expert predicted a TaxACT price increase of
-#' 12.2 percent using share-based diversion and 10.5 percent using
-#' switching-based diversion. For H&R Block the estimates were 2.5 and
-#' 2.2 percent.
+#' Does using actual switching change which tax-preparation customers
+#' face the largest predicted price increase? Both of the government's
+#' simulations put TaxACT first. Its price rises 12.2 percent when
+#' diversion is proportional to market shares and 10.5 percent when
+#' diversion comes from observed switching. Both predictions for H&R
+#' Block are closer to 2 percent.
 #'
-#' Internal Revenue Service (IRS) records track changes in filing method
-#' or provider from one tax year to the next. The expert used observed
-#' switching as a proxy for diversion, the fraction of customers lost
-#' after a price increase who choose a particular alternative. Switching
-#' can also reflect changes in filing needs.
+#' For share-based diversion, H&R Block accounts for about 18 percent
+#' of the alternatives to TaxACT, while TaxACT accounts for about 15
+#' percent of the alternatives to H&R Block. The switching input uses
+#' changes in provider or filing method observed in Internal Revenue
+#' Service records. These changes can also reflect different filing
+#' needs from year to year. The public data store the two sets of price
+#' predictions. Reestimating the simulations requires the underlying
+#' switching estimates and calibration inputs.
 #'
-#' The reported shares imply an increase of about 399 points in the
-#' Herfindahl-Hirschman Index (HHI). Exact index levels require separate
-#' shares for the firms in \code{Other}. Their combined contribution
-#' cancels in the merger-related change. The example compares the
-#' expert's published predictions directly.
+#' The reported shares imply a 399-point increase in the
+#' Herfindahl-Hirschman Index (HHI). That change depends only on
+#' the two merging shares. Index levels require separate shares
+#' for the firms grouped in \code{Other}.
 #'
 #' A federal court blocked the acquisition on October 31, 2011. The court
 #' released its public opinion on November 10, 2011.
@@ -508,12 +476,12 @@
 #' @references \insertAllCited{}
 #' @seealso \code{\link{HHI}}
 #' @examples
-#' changeHHIPoints <- with(taxSoftware, HHI(shares, ownerPost) - HHI(shares, ownerPre))
-#' c(increaseHHIPoints = round(changeHHIPoints, 1))
-#' with(subset(taxSoftware, !is.na(switching)),
-#'      data.frame(product, share_based_pct = 100 * proportional,
-#'                 switching_based_pct = 100 * switching,
-#'                 gap_pp = round(100 * (proportional - switching), 1)))
+#' d <- subset(taxSoftware, product %in% c("HRBlock", "TaxACT"))
+#' data.frame(product = d$product,
+#'   shareBasedDiversionToPartnerPct = round(100 * rev(d$shares) / (1 - d$shares), 1),
+#'   shareBasedPriceIncreasePct = 100 * d$proportional,
+#'   switchingBasedPriceIncreasePct = 100 * d$switching)
+#' c(increaseHHIPoints = round(20000 * prod(d$shares)))
 "taxSoftware"
 
 #' Evanston Northwestern and Highland Park hospitals
@@ -552,12 +520,15 @@
 #' @references \insertAllCited{}
 #' @seealso \code{\link{HHI}}
 #' @examples
-#' before <- with(evanston, HHI(shares, ownerPre))
-#' after <- with(evanston, HHI(shares, ownerPost))
-#' hhiPoints <- c(before = before, after = after, change = after - before)
-#' hhiPoints
-#' retrospectivePricePct <- 100 * attr(evanston, "priceEffects")
-#' round(retrospectivePricePct, 1)
+#' # Grouped rivals contribute equally to each HHI and cancel in the difference.
+#' changeHHI <- with(evanston, HHI(shares, ownerPost) - HHI(shares, ownerPre))
+#' c(increaseHHIPoints = round(changeHHI))
+#' effects <- attr(evanston, "priceEffects")
+#' adjustments <- c("Refined diagnosis and severity", "Diagnosis groups", "Treatment cost weights")
+#' data.frame(adjustment = adjustments,
+#'   priceIncreasePct = 100 * effects[c("APDRGSOI", "DRG", "Weights")],
+#'   withLengthOfStayPct = 100 * effects[c("APDRGSOI_LOS", "DRG_LOS", "Weights_LOS")],
+#'   row.names = NULL)
 "evanston"
 
 #' JetBlue and Spirit on two Boston routes
@@ -624,21 +595,19 @@
 
 #' Kroger and Albertsons in three Washington grocery markets
 #'
-#' Kroger proposed to acquire Albertsons and sell some stores to C&S. The
-#' two chains competed in local grocery markets across Washington state.
-#' The expert reported that the merger with the proposed divestitures
-#' would increase the Herfindahl-Hirschman Index (HHI) by 1,033 points
-#' in northeast Seattle and 360 points in west Tacoma. The expert's
-#' remedy table omits Port Townsend.
+#' How much concentration would remain if Kroger and Albertsons sold
+#' some stores to C&S? The expert's postmerger Herfindahl-Hirschman Index
+#' (HHI) falls from 9,585 to 5,881 in northeast Seattle and from 6,866
+#' to 4,015 in west Tacoma. With the sales, the index still rises by
+#' 1,033 and 360 points from the respective premerger levels.
+#' The expert's remedy table omits Port Townsend.
 #'
-#' The example computes the change in HHI with and without the proposed
-#' divestitures, assuming the stores sold to C&S retain their sales. Other
-#' firms' shares stay fixed in the calculation, so their contributions to
-#' the index cancel. The rounded shares imply increases with divestitures
-#' of 1,008 and 360 points, respectively.
-#'
-#' The price estimates are approximate readings from a pricing pressure
-#' chart for the merger without divestitures.
+#' Without divestitures, the expert's pricing pressure chart shows
+#' larger implied price increases for Kroger than for Albertsons in
+#' all three markets. Both chains' largest increases are in Port
+#' Townsend, where the unremedied HHI reaches 10,000. These estimates
+#' are approximate readings of the chart. The concentration estimates
+#' with divestitures do not supply corresponding price effects.
 #'
 #' On December 10, 2024, a Washington state court permanently blocked the
 #' merger and a federal court granted the FTC a preliminary injunction. The FTC
@@ -662,50 +631,35 @@
 #' @seealso \code{\link{HHI}}
 #' @examples
 #' d <- krogerAlbertsons
-#' # Compute only the changing contributions, in HHI points.
-#' change <- function(a, k, retained, divested) {
-#'   before <- HHI(c(a, k))
-#'   c(merger = HHI(c(a + k)) - before,
-#'     remedy = if (is.na(divested)) NA else HHI(c(retained, divested)) - before)
-#' }
-#' estimates <- with(d, t(mapply(change, albertsons, kroger, retained, divested)))
-#' data.frame(market = d$market, reportedMerger = d$deltaHHI,
-#'   fromRoundedShares = estimates[, "merger"], reportedWithRemedy = d$remedyDelta,
-#'   withRemedyFromRoundedShares = estimates[, "remedy"])
+#' # Concentration outcomes use the expert's reported HHI levels and changes.
+#' with(d, data.frame(market, beforeHHI = postHHI - deltaHHI,
+#'   mergerHHI = postHHI, withDivestituresHHI = remedyHHI,
+#'   increaseWithDivestituresHHI = remedyDelta))
+#' # The published chart covers the merger without divestitures.
+#' with(d, data.frame(market, albertsonsPriceIncreasePct = 100 * albertsonsEffect,
+#'   krogerPriceIncreasePct = 100 * krogerEffect))
 "krogerAlbertsons"
 
 #' Altria's exit and minority investment in JUUL
 #'
-#' Altria stopped selling closed-system e-cigarettes and acquired a 35
-#' percent stake in JUUL Labs (JLI). The FTC challenged the arrangement.
-#' The illustrative simulation isolates the two effects. The minority
-#' investment costs consumers about 0.0076 units per potential buyer,
-#' compared with 0.0372 for exit alone, where one unit equals the common
-#' initial product price.
+#' What happens to concentration when Altria stops selling closed-system
+#' e-cigarettes? If its customers switch in proportion to remaining firms'
+#' sales, JUUL Labs (JLI) goes from 51 percent of unit sales to about
+#' 57 percent. The reported firms' contribution to the
+#' Herfindahl-Hirschman Index (HHI) rises by about 652 points.
 #'
-#' The six reported shares sum to 0.959. The concentration calculation
-#' reallocates Altria's sales in proportion to the remaining firms' shares
-#' and omits the unreported fringe's contribution to the
-#' Herfindahl-Hirschman Index (HHI). This gives an increase of about
-#' 652 HHI points, matching the FTC brief's calculation.
+#' The FTC challenged Altria's withdrawal and its 35 percent equity
+#' investment in JLI. The share calculation illustrates withdrawal alone.
+#' The six reported shares sum to 95.9 percent. The calculation
+#' reallocates sales across all remaining firms but leaves the unreported
+#' fringe's squares out of both HHI sums, following the FTC brief.
 #'
-#' The reported equity stake is 35 percent. The illustrative Logit model
-#' treats the unreported share as a single product and assumes equal prices
-#' of one, an outside share of 0.2 and a price coefficient of -4. For the
-#' investment scenario it assumes Altria weights JLI's profits by 0.35 and
-#' the original JLI owners retain 0.65 of JLI's profits and no interest in
-#' Altria's profits.
-#'
-#' Each row of \code{stake} identifies the firm setting a price. Each
-#' column identifies the product whose profit enters that decision.
-#' Only Altria puts weight on the other firm's profit. The 0.65 weight
-#' scales JLI's own profit without changing its own-price optimum.
-#'
-#' Positive compensating variation is the amount each potential buyer
-#' would need to offset the loss. The two simulations use a common
-#' baseline. Estimating their joint effect requires a counterfactual with
-#' both changes. Reproducing the expert's annual dollar loss would require
-#' actual prices and market size.
+#' A stake could affect prices while Altria still sells competing products
+#' if Altria puts weight on JLI's profits when it sets its own price. After
+#' Altria exits, a purely passive stake gives the same pricing equilibrium as
+#' exit alone in a price-setting model where JLI puts zero weight on Altria's
+#' profits and the stake changes neither control nor costs. The public shares
+#' alone do not identify demand sensitivity, markups or consumer losses.
 #'
 #' On June 30, 2023, after Altria relinquished its stake, the FTC vacated the
 #' administrative law judge's initial decision and dismissed the complaint.
@@ -719,28 +673,13 @@
 #' \url{https://www.ftc.gov/system/files/documents/cases/d09393_cc_pre-trial_briefpublic601467.pdf}.
 #' See also \insertCite{levy2021;textual}{antitrust}.
 #' @references \insertAllCited{}
-#' @seealso \code{\link{counterfactual}}, \code{\link{CV}}
+#' @seealso \code{\link{HHI}}, \code{\link{counterfactual}}
 #' @examples
 #' d <- altriaJuul
-#' s <- d$shares
-#' reallocated <- s[-1] / (1 - s[1])
-#' sharePct <- 100 * cbind(reallocated, reported = d$afterExit[-1])
-#' rownames(sharePct) <- d$firm[-1]
-#' round(sharePct, 1)
-#' changeHHIPoints <- HHI(reallocated) - HHI(s)
-#' c(increaseHHIPoints = round(changeHHIPoints))
-#' firms <- c(d$firm, "Other")
-#' inside <- c(s, 1 - sum(s)) * 0.8
-#' # Invert Logit shares: mean utility at zero price equals log(inside / outside) minus alpha * price.
-#' fit <- antitrust::specify("logit", "bertrand", prices = rep(1, length(firms)),
-#'   ownerPre = firms, labels = firms, priceOutside = 0,
-#'   parameters = list(alpha = -4, meanval = log(inside / 0.2) + 4))
-#' stake <- diag(length(firms))
-#' dimnames(stake) <- list(firms, firms)
-#' stake["Altria", "JLI"] <- 0.35
-#' stake["JLI", "JLI"] <- 0.65
-#' minority <- simulate(fit, counterfactual(ownership = stake))
-#' withdrawal <- simulate(fit, counterfactual(exit = "Altria"))
-#' lossPerPotentialBuyer <- c(stakeOnly = CV(minority), exitOnly = CV(withdrawal))
-#' round(lossPerPotentialBuyer, 4)
+#' exits <- d$firm == "Altria"
+#' remainingShares <- d$shares[!exits] / (1 - d$shares[exits])
+#' data.frame(firm = d$firm[!exits], beforeSharePct = 100 * d$shares[!exits],
+#'   impliedAfterExitPct = round(100 * remainingShares, 1),
+#'   reportedAfterExitPct = 100 * d$afterExit[!exits])
+#' c(increaseInReportedFirmsHHIPoints = round(HHI(remainingShares) - HHI(d$shares)))
 "altriaJuul"

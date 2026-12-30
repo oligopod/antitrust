@@ -35,13 +35,14 @@ represents a market with Logit demand and firms that set prices.
 ## One merger, two measures
 
 Each firm sells one product. Firm 1 acquires firm 2 regardless of their
-sizes. Pick a seed to reproduce a market with very unequal shares.
+sizes. Start with one seed to inspect a market with very unequal shares.
 
 ```{r design}
 library(antitrust)
 draw_market <- function(seed, firms = 4) {
   fake_market(seed = seed, n_firms = firms - 1, n_products = 1,
               dirichlet_alpha = rep(2, firms - 1),
+              # This argument draws the reference firm's share of sales.
               outside_beta = c(2, 2 * (firms - 1)),
               cost_rule = "uniform", cost_range = c(60, 90),
               reference_margin = .25)
@@ -50,24 +51,14 @@ d <- draw_market(seed = 154, firms = 4)
 round(cbind(share_among_buyers = d$shares, cost = d$costs), 3)
 ```
 
-The last product belongs to a **reference firm**. Its 25% margin pins
-down its price at cost divided by 0.75. The generator adds this firm
-to the others, so we request one fewer firm than the total.
+The generator adds the reference firm as the last seller. Its 25% margin
+pins down the price scale. The share draws give each firm the same expected
+share of inside sales, with unequal shares in any individual market.
+Marginal costs range from 60 to 90.
 
-Despite its name, `outside_beta` draws the reference firm's share among
-buyers. The remaining firms split the rest. The Beta and Dirichlet
-parameters above give all $K$ firms the same expected share, $1/K$,
-and allow their realized shares to differ. Costs are independent
-uniform draws between 60 and 90.
-
-The **outside option** is to buy nothing. We give it a separate 20%
-share using `synthetic_market()`. With one unit of potential buyers,
-inside sales are 0.80. A firm with half of sales serves 40% of
-potential buyers.
-
-The generator selects the Antitrust Logit Model (ALM) by its demand
-name, `"LogitALM"`. It has no separate `variant` argument. Here we choose
-the outside share ourselves so we can check the resulting market.
+We also set aside 20% of potential buyers for a separate outside option.
+With one unit of potential buyers, inside sales are 0.80. A firm with half
+of inside sales therefore serves 40% of potential buyers.
 
 ```{r fit-design}
 fit_market <- function(d) {
@@ -78,6 +69,7 @@ fit_market <- function(d) {
     passive_outside_share = .20)
   diagnostics <- summary(market)$diagnostics
   realized <- diagnostics$synthetic_market
+  # Retain the realized baseline while enabling product quality changes.
   fit <- specify("logit", "bertrand", prices = realized$prices,
     parameters = coef(market), ownerPre = realized$products$firm_id,
     priceOutside = realized$reference_price, insideSize = .80,
@@ -91,17 +83,10 @@ baseline <- fit_market(d)
 fit <- baseline$fit
 ```
 
-Why use `specify()` here? We transfer the synthetic market's prices,
-ownership and demand parameters to flat Logit so we can express quality
-changes as shifts in willingness to pay. The reference product's price
-anchors utility in the synthetic market. Passing that price as
-`priceOutside` keeps the outside option on the same scale. We check that
-the fit recovers the original shares and costs, then save the baseline
-prices to check each merger without solving again.
-
-With an outside good, `solver = "zeta"` updates prices using the firms'
-pricing conditions. If the candidate prices fail those conditions,
-the usual solver takes over.
+The fitted market matches the generated costs and shares. Its flat-Logit
+specification lets us vary willingness to pay for the acquired product
+later in the experiment. First, apply a 10% marginal cost saving to
+both merging products.
 
 ```{r one-merger}
 deal <- counterfactual(ownership = c(Prod2 = 1),

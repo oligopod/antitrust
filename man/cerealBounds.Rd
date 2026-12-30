@@ -22,28 +22,24 @@ cereal. The FTC alleged that the deal would combine the two largest US
 suppliers of private-label cereals.
 }
 \details{
-The FTC's public complaint withholds individual firms' shares but gives
-strict lower bounds. The postmerger Herfindahl-Hirschman Index (HHI)
-exceeds 5,000 and the increase exceeds 2,000 HHI points. The example
-tests two hypothetical sets of shares for
-TreeHouse, Post, Gilster-Mary Lee and a fourth competitor, in that
-order. Only the first set satisfies both bounds. The bounds alone cannot
-identify the actual shares or the merger's price effects.
+What do the public numbers reveal about the merging suppliers? The
+complaint withholds their individual shares but reports a postmerger
+Herfindahl-Hirschman Index (HHI) above 5,000 and an increase above
+2,000 points. When two firms merge at fixed sales shares, the increase
+is 20,000 times the product of their shares as fractions. At any given
+combined share, that product is largest if the firms are equally sized.
+The reported increase therefore implies that the two firms together
+had more than 63 percent of sales. It leaves their individual shares and
+the price effect undetermined.
 
 Post and TreeHouse announced on January 13, 2020, that they had
 abandoned the deal. The FTC dismissed its complaint on January 16, 2020.
 \href{https://www.ftc.gov/legal-library/browse/cases-proceedings/191-0128-post-holdings-inc-matter}{FTC case}.
 }
 \examples{
-checkBounds <- function(s) {
-  pre <- HHI(s)
-  post <- HHI(s, c(1, 1, 2, 3))
-  increase <- post - pre
-  data.frame(postHHI = post, increaseHHI = increase,
-    satisfiesBounds = with(cerealBounds, post > postHHI && increase > deltaHHI))
-}
-rbind(first = checkBounds(c(.45, .30, .15, .10)),
-      second = checkBounds(c(.32, .28, .23, .17)))
+# Equal shares give the minimum combined share consistent with the HHI increase.
+combinedShareLowerBoundPct <- with(cerealBounds, 100 * sqrt(2 * deltaHHI / 10000))
+round(combinedShareLowerBoundPct, 1)
 }
 \references{
 \insertAllCited{}

@@ -33,55 +33,40 @@ unknown and fit Logit demand
 under Bertrand pricing, differentiated Cournot quantity competition
 and monopolistic competition (the atomistic case).
 
-Load `library(antitrust)` to run the examples. The [wage](#wages)
-and [bargaining](#buyer-power) examples reuse this first block.
-
-```{r conduct}
+```{r conduct, warning=FALSE}
 prices <- c(2, 2.2, 2.5)
 shares <- c(.35, .25, .20)
 margins <- c(.40, NA, NA)
+products <- c("A", "B", "C")
 owners <- c("A", "B", "C")
 fit_b <- calibrate("logit", "bertrand", prices = prices, shares = shares,
-                   margins = margins, ownerPre = owners, insideSize = 100)
+                   margins = margins, ownerPre = owners, labels = products, insideSize = 100)
 fit_c <- calibrate("logit", "cournot", prices = prices, shares = shares,
-                   margins = margins, ownerPre = owners, insideSize = 100)
+                   margins = margins, ownerPre = owners, labels = products, insideSize = 100)
 fit_m <- calibrate("logit", "moncom", prices = prices, shares = shares,
-                   margins = margins, ownerPre = owners, insideSize = 100)
+                   margins = margins, ownerPre = owners, labels = products, insideSize = 100)
 ```
 
-The Cournot optimizer can warn that its line search ended abnormally.
-Check the fitted shares and A's margin before using the estimates.
-
-```{r conduct-fit}
-fits <- list(Bertrand = fit_b, Cournot = fit_c, Atomistic = fit_m)
-fit_check <- function(x) {
-  c(max_share_gap_pp = 100 * max(abs(calcShares(x) - shares)),
-    A_margin_pct = 100 * calcMargins(x)[[1]],
-    alpha = unname(coef(x)$alpha), B_cost = calcMC(x)[[2]])
-}
-knitr::kable(t(vapply(fits, fit_check, numeric(4))), digits = c(4, 4, 3, 2))
+```{r conduct-fit, include=FALSE}
+fits <- list(fit_b, fit_c, fit_m)
+stopifnot(all(vapply(fits, function(x) {
+  max(abs(calcShares(x) - shares)) < 1e-7 &&
+    abs(calcMargins(x)[["A"]] - margins[[1]]) < 1e-5
+}, logical(1))))
 ```
-
-The largest absolute share gap is in percentage points. Each model
-matches A's margin to within 0.001 percentage point and reproduces
-the observed shares to numerical precision. Each conduct assumption gives
-a different relationship between the price coefficient and A's margin.
-The resulting demand estimates imply different costs for B, whose margin
-was unobserved. Its fitted unit cost is 1.51 under Bertrand, 1.55 under
-Cournot and 1.40 under monopolistic competition.
 
 Simulate the same merger from each fit and compare the percentage price
 changes. The Laspeyres index holds baseline quantities fixed and measures
 how much the cost of that basket changes at the new prices.
 
 ```{r conduct-merger}
-proposal <- counterfactual(ownership = c("A", "A", "C"))
+proposal <- counterfactual(ownership = c(B = "A"))
 merger_b <- simulate(fit_b, proposal)
 merger_c <- simulate(fit_c, proposal)
 merger_m <- simulate(fit_m, proposal)
 runs <- list(Bertrand = merger_b, Cournot = merger_c, Atomistic = merger_m)
 effects <- 100 * t(vapply(runs, calcPriceDelta, numeric(3)))
-colnames(effects) <- owners
+colnames(effects) <- products
 basket <- 100 * vapply(runs, calcPriceDelta, numeric(1),
                        market = TRUE, index = "laspeyres")
 knitr::kable(cbind(effects, Basket = basket), digits = 1,
@@ -94,7 +79,7 @@ the prices of both products. In the atomistic model, firms take the
 aggregate demand index as given. Neither marginal cost nor the markup
 changes when ownership changes.
 
-The [workflow example](Workflow.html#check-what-calibration-matched)
+The [workflow example](Workflow.html#fit-a-market-and-simulate-the-merger)
 also uses B's and C's margins. Here we set both to `NA`, which explains
 why even the Bertrand prediction for A changes from 11.4% to 10.7%.
 
@@ -102,47 +87,23 @@ why even the Bertrand prediction for A changes from 11.4% to 10.7%.
 par(mar = c(3, 4, 1, 1))
 barplot(t(effects), beside = TRUE, names.arg = c("Bertrand", "Cournot", "Atomistic"),
         col = c("#245b87", "#a43c37", "#437745"), ylab = "Price change (%)",
-        legend.text = c("A", "B", "C"), args.legend = list(bty = "n"),
+        legend.text = products, args.legend = list(bty = "n"),
         ylim = range(0, effects) * 1.12)
 abline(h = 0, col = "grey50")
 ```
 
-**Where to go next.** The table answers the merger question. To run
-a merger with cost savings, see the [workflow guide](Workflow.html).
-To choose a model for your data, skip to [model selection](#choosing-demand-and-conduct-from-your-data).
-For the underlying equations, see [Logit demand](#flat-logit-as-a-running-example)
-and [equilibrium margins](#equilibrium-margins-and-identification).
+All three fits reproduce the observed shares and A's margin to numerical
+precision. They infer different price coefficients and different costs for B,
+whose margin was unobserved. Its fitted unit cost is 1.51 under Bertrand,
+1.55 under Cournot and 1.40 under monopolistic competition. Use
+`calcDiagnostics()` to check fit in your own market, especially when an
+optimizer reports a warning.
 
-### Comparing final prices and price changes
-
-Use `compare()` to collect the three results. By default each model
-weights prices by its own final quantities. Use
-`reference = "initial"` for within-model changes on a fixed basket.
-
-```{r compare-final}
-compare(runs)
-compare(runs, reference = "initial", index = "laspeyres", outcomes = "price")
-```
-
-### What if demand stays fixed?
-
-An analyst who already accepts the Bertrand demand estimate may want to
-change the conduct assumption while retaining that demand curve. The
-registered translation to Cournot does this by recovering the costs that
-support the baseline under quantity competition. Compare those results with
-the Cournot model calibrated directly from the observations. The translation
-may warn that it ignores the supplied shares because the retained Logit
-demand parameters already determine shares at the given prices.
-
-```{r conduct-routes}
-cournot_translation <- respecify(fit_b, conduct = "cournot")
-translated_merger <- simulate(cournot_translation, proposal)
-round(100 * c(calibrated_pct = calcPriceDelta(merger_c)[[1]],
-              translated_pct = calcPriceDelta(translated_merger)[[1]]), 1)
-```
-
-With the translated demand curve, Cournot competition gives a 6.1% increase
-in A's price, compared with 3.4% when Cournot is calibrated directly.
+Use `compare(runs, reference = "initial", index = "laspeyres", outcomes = "price")`
+to collect changes on a fixed basket. To change conduct while holding the
+demand curve fixed, use a registered translation such as
+`respecify(fit_b, conduct = "cournot")`. It recovers marginal costs that
+support the observed outcomes under the new conduct. See `?model_transition`.
 
 ## Model selection {#choosing-demand-and-conduct-from-your-data}
 
@@ -164,19 +125,12 @@ considering.
 
 ### What anchors calibration?
 
-For the following Bertrand examples, start with prices, pre-merger ownership
-and the sales measure above. The extra information depends on which
-parameters the analyst wants to recover.
-
-| Specification | Additional information and its role |
-|:--|:--|
-| Flat Logit or CES | With a known market boundary, a usable margin can pin down price sensitivity. Additional margins let you check the fit. Use quantity shares for Logit and expenditure shares for CES. |
-| Antitrust Logit Model (ALM) with an unknown outside share | Inside shares alone leave the size of the outside option open. Use margins that provide independent information and, where supported, a market elasticity to help separate market size from price sensitivity. |
-| Nested Logit | Supply nest assignments and at least one more observed margin than the number of multi-product nests for a known outside share. Within-nest substitution must be distinguishable from substitution across nests. |
-| Observed-data BLP | Supply `s0` and at least two informative margins. The margins must provide distinct information about the level and spread of price sensitivity. |
-
-Meeting an input count alone does not guarantee identification. For example,
-two identical single-product firms can supply the same pricing equation twice.
+An informative margin can identify price sensitivity when the outside share
+is known. Estimating an unknown outside share, within-nest substitution or
+dispersion in buyers' price sensitivity requires additional evidence. Check
+the [calibration table](#calibration-inputs) for your model. Two identical
+single-product firms may contribute the same equation, even when the input
+count meets the nominal minimum.
 
 ### Conduct and merger incentives
 
@@ -619,17 +573,8 @@ unconstrained pricing equation alone cannot separate them. Supply an observed
 margin for each product whose baseline sales equal its capacity, as required by
 the constructor. Use `Inf` for a product whose supply is unrestricted.
 
-For a finite capacity $t_i$, let $g_i$ be the usual pricing residual and
-$d_i=(q_i-t_i)/\mathrm{insideSize}$ the scaled excess over capacity.
-The solver uses the smoother complementarity equation from @Froeb2003.
-
-$$
-g_i+d_i+\sqrt{g_i^2+d_i^2}=0.
-$$
-
-The equation allows either slack capacity and a zero pricing residual or
-a binding capacity with a nonpositive pricing residual. At unrestricted
-products the solver uses the ordinary pricing equation.
+See `?logit.cap` for the capacity inputs and @Froeb2003 for the
+pricing conditions with binding capacity.
 
 ### BLP and the numerical integration rule
 
@@ -672,33 +617,11 @@ fit is possible for many candidate distributions, since each candidate gets
 its own set of mean utilities. The comparison of margins is what can
 distinguish the candidates.
 
-Integration specifies how the model represents the population of buyers.
-Gauss-Hermite quadrature uses fixed points and weights for a normal
-distribution. Monte Carlo approximates the same averages with draws, while
-caller-supplied points and weights can describe a particular empirical
-distribution. The parameter `alphaMean` is the location of the coefficient.
-It equals the weighted average coefficient when the $z_r$ have weighted
-mean zero. Otherwise that average is $\bar\alpha+\sigma\sum_r w_r z_r$.
-The available integration choices depend on what the analyst supplies.
-
-| Route | Default and explicit choices |
-|:--|:--|
-| Price-only `calibrate()` and `specify()` | `integration = "auto"` uses 31 Gauss-Hermite nodes for the one-dimensional normal rule. Use `nNodes` to change the order, `"monte-carlo"` with `nDraws`, or `"provided"` with a vector in `draws` and optional `integrationWeights`. Fixed draws and weights are reused. |
-| Supplied demographic, random-characteristic or nested BLP through `specify()` | Demographic and characteristic models are available for Bertrand, Cournot and monopolistic competition. Use an explicit rule for reproducibility. `"auto"` uses Gauss-Hermite through two active dimensions and Monte Carlo above two; order defaults are 31 in one dimension and 15 per axis in two. Two-factor supplied points use a matrix with one draw per row and factor columns in canonical price, demographic, characteristic order. |
-| Compatibility `sim(demand = "BLP")` and the supplied-parameter constructor | Put integration and demand settings in `demand.param`. Multidimensional construction through this interface generally defaults to Monte Carlo, with an automatic normal quadrature exception for a single active demographic coordinate and zero random price scale. Explicit `nDraws` with no rule retains the historical Monte Carlo intent where it selects that route. |
-| `calcBLPintegration()` | Applies the public rule selector. Monte Carlo uses 5,000 draws by default when none are supplied. `draws` or `consDraws` are one-dimensional points, while `integrationPoints` supports two-column matrices. The returned normalized weights are part of the model. |
-
-A slow inversion and a poorly identified dispersion require different
-diagnostics. For the inversion, the observed price-only calibration uses
-ordinary fixed-point iteration (tolerance $10^{-10}$, at most 2,000
-iterations by default). When `specify()` recovers missing `meanval` in the
-supplied price-only model, its default is a damped iteration with the same
-tolerance and a limit of 1,200 iterations. When the direct constructor uses supplied parameters,
-`calcSlopes()` also defaults to damping and accepts
-`contractionMethod = "squarem"` for acceleration with a damped fallback.
-The share calculations evaluate log-sums relative to their maximum so that
-large utilities can be compared without overflowing. See `?calcMeanval`
-for the separate exported inversion function.
+The integration rule determines which buyer types represent the
+population and how much weight each receives. With price-only heterogeneity,
+the default uses fixed points for a normal distribution. You can also
+supply a set of types and weights, as below. See `?calcBLPintegration`
+for the rules and `?calcMeanval` for calibration controls.
 
 To see what the *margin* evidence identifies, consider a market with three
 products and four consumer types. Use `specify()` with known demand parameters,
@@ -775,16 +698,10 @@ followers will respond to its commitment, while each follower treats the
 leader's output as given. Changing which firm moves first can therefore
 change prices without any change in ownership.
 
-Checking only small changes in the leader's output can miss a profitable
-move. For example, let price be $14-Q$, unit costs be 2 and capacities
-be 7 for the leader and 3.25 for one follower. At leader output 6 the
-follower supplies 3 and leader profit is 18. At 4.375 the follower hits
-capacity and leader profit rises to 19.140625. In one linear market with
-one leader, independent plants and built-in constant or increasing marginal
-costs, the solver compares these alternatives across all follower entry
-and capacity thresholds. For input markets the comparison applies with
-constant marginal values. Look for `leader_deviation` in `checkEquilibrium()`
-to see whether this calculation was available.
+A follower can hit capacity as the leader varies its output. This may
+change the slope of the leader's profit curve, so evaluating only nearby
+deviations can miss a more profitable output. See `?stackelberg` and the
+`leader_deviation` check in `?checkEquilibrium` for solver coverage.
 
 Monopolistic competition provides a useful benchmark for how much of the
 predicted price increase comes from common ownership. Each product is priced
@@ -817,8 +734,8 @@ to the wage is $(24-20)/20=0.20$.
 ```{r employer-merger}
 jobs <- calibrate("logit", "bertrand", output = FALSE,
                   prices = c(20, 22, 25), shares = shares,
-                  margins = c(.20, NA, NA), ownerPre = owners, insideSize = 80)
-employers <- simulate(jobs, counterfactual(ownership = c(Prod2 = "A")))
+                  margins = c(.20, NA, NA), ownerPre = owners, labels = products, insideSize = 80)
+employers <- simulate(jobs, counterfactual(ownership = c(B = "A")))
 round(cbind(wage = calcPrices(jobs),
             new_wage = calcPrices(employers, pre = FALSE),
             change_per_hour = calcPriceDelta(employers, levels = TRUE)), 2)
@@ -830,130 +747,78 @@ reported price changes are negative.
 
 #### Deposit rates in the Philadelphia National Bank example
 
-The shared `pnb` data contain the 39 banks in the 1960 Philadelphia
-snapshot. Deposit rates are interest divided by deposits, in percentage
-points. We keep the historical outside share of 46.362% and allocate the
-remaining share in proportion to deposits. The accounting markdown
-divides the difference between the bank's marginal value proxy and its
-deposit rate by the deposit rate. This ratio can exceed one.
+When Philadelphia National Bank (PNB) and Girard combine, a single
+account can pay a higher rate than either of two accounts under common
+ownership and still leave depositors worse off. Giving depositors one
+account removes a choice they valued. Raising the remaining account's
+quality can offset some of that loss.
 
-First fit a common rate coefficient to all 39 markdowns under Bertrand
-competition for deposits. Depositors supply more to a bank as it raises
-its rate, so `output = FALSE` uses the input-market convention. Compare
-the fitted and accounting markdowns at the merging banks.
+The `pnb` data cover 39 banks in 1960. This input-market Logit fit uses
+the historical outside share of 46.362% and uses all 39 accounting
+markdowns to calibrate sensitivity to deposit rates. Those markdowns
+divide the difference between each bank's proxy for the value of
+deposits and its rate by its rate. For the nested comparison, place the
+three largest banks together and each remaining bank in its own nest.
 
 ```{r pnb-rates}
-s0 <- .46362
-deposit_shares <- with(pnb, (1 - s0) * quantities / sum(quantities))
+deposit_shares <- with(pnb, (1 - .46362) * quantities / sum(quantities))
 parties <- pnb$ownerPre %in% c(attr(pnb, "acquirer"), attr(pnb, "target"))
-merger <- counterfactual(ownership = pnb$ownerPost)
-calibrated <- with(pnb, calibrate("logit", "bertrand", prices = prices,
-  shares = deposit_shares, margins = margins, ownerPre = ownerPre,
-  labels = bank, output = FALSE, insideSize = attr(pnb, "insideSize")))
-cbind(accounting = pnb$margins[parties],
-      fitted = calcMargins(calibrated, level = FALSE)[parties])
-```
-
-For comparison, specify a BLP model with the same baseline rates and
-deposit shares. It gives equal weight to two depositor types whose rate
-coefficients are 0.7 and 1.3, and sets the inside nesting parameter to 0.9.
-These are illustrative demand parameters supplied independently of the
-accounting markdowns.
-
-```{r pnb-specified-comparison}
-specified <- with(pnb, specify("blp", "bertrand", prices = prices,
-  shares = deposit_shares, ownerPre = ownerPre, labels = bank,
-  output = FALSE, insideSize = attr(pnb, "insideSize"),
-  parameters = list(alphaMean = 1, sigma = .3, sigmaNest = .9),
-  integration = "provided", draws = c(-1, 1), integrationWeights = c(.5, .5)))
-rate_change_bp <- function(fit) {
-  100 * calcPriceDelta(simulate(fit, merger), levels = TRUE)[parties]
+bank_fit <- function(demand, ...) {
+  calibrate(demand, "bertrand", prices = pnb$prices, shares = deposit_shares,
+    margins = pnb$margins, ownerPre = pnb$ownerPre, labels = pnb$bank,
+    output = FALSE, insideSize = attr(pnb, "insideSize"), ...)
 }
-cbind(calibrated_logit = rate_change_bp(calibrated),
-      specified_blp = rate_change_bp(specified))
+flat <- bank_fit("logit")
+large_banks <- head(pnb$bank[order(pnb$quantities, decreasing = TRUE)], 3)
+bank_nests <- ifelse(pnb$bank %in% large_banks, "Three largest", pnb$bank)
+nested <- bank_fit("logit_nests", nests = bank_nests)
 ```
 
-Both models predict lower deposit rates at the merging banks, and the
-calibrated Logit predicts larger reductions. The comparison changes
-both the demand specification and the source of its coefficients. The
-level changes are in percentage points, so multiplying by 100 gives
-basis points. See `?pnb` for the data source.
-
-#### What if the merged bank offers just one account?
-
-PNB and Girard can keep both accounts and set two rates. With
-`combine = TRUE`, they instead offer one account at PNB's existing
-quality. Quality here captures the features depositors value apart from
-interest, such as branch access. Both single-account scenarios below
-use the higher marginal value of deposits to the bank.
-
-```{r pnb-one-rate}
-two_offers <- simulate(calibrated, merger)
-separate_rates <- calcPrices(two_offers, pre = FALSE)
-one_bank <- simulate(calibrated, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
-one_rate <- calcPrices(one_bank, pre = FALSE)
-replacement <- setdiff(names(one_rate), pnb$bank)
-round(c(separate_rates[parties], one_rate[replacement]), 3)
-# Convert percentage-point returns on dollar deposits to millions of dollars per year.
-harm_millions <- c(two_offers = CV(two_offers), one_offer = CV(one_bank)) / 100 / 1e6
-```
-
-The single account pays `r sprintf("%.3f%%", one_rate[replacement])`,
-more than either account under common ownership. Even so, losing a choice
-raises annual depositor losses from $`r sprintf("%.2f", harm_millions["two_offers"])`
-million to $`r sprintf("%.2f", harm_millions["one_offer"])` million.
-
-A third scenario raises quality enough that one account attracts as
-much in deposits as both accounts together at any given common rate,
-holding competitors' rates fixed. The model then solves for new rates.
-
-```{r pnb-improved-quality}
-quality <- log(sum(exp(coef(calibrated)$meanval[parties])))
-improved <- simulate(calibrated, counterfactual(
-  ownership = pnb$ownerPost, combine = list(meanval = quality)))
-```
-
-Annual losses fall to $`r sprintf("%.2f", CV(improved) / 1e8)` million.
-The [PNB example](https://oligopod.github.io/antitrust/reference/pnb.html)
-reports rates and losses for all three scenarios.
-
-#### Does stronger substitution among large banks change the result?
-
-The Supreme Court compared the two largest
-banks before the proposed merger with the two largest afterward. Three
-institutions appear in that comparison: First Pennsylvania, PNB, and Girard
-([United States v. Philadelphia National Bank, 1963, pp. 364–365](https://supreme.justia.com/cases/federal/us/374/321/)).
-We put those three in one nest and give each remaining bank its own nest.
-The grouping is a modeling assumption. The observed shares, accounting
-markdowns, outside share, and deposit volume are the same as in the flat fit.
-
-```{r pnb-three-bank-nest}
-large <- pnb$bank %in% head(pnb$bank[order(pnb$quantities, decreasing = TRUE)], 3)
-bank_nests <- ifelse(large, "Three largest", pnb$bank)
-nested <- with(pnb, calibrate("logit_nests", "bertrand", prices = prices,
-  shares = deposit_shares, margins = margins, ownerPre = ownerPre,
-  labels = bank, output = FALSE, insideSize = attr(pnb, "insideSize"),
-  nests = bank_nests))
-```
-
-The boundary warning means the fitted nest gives the three large banks
-no extra substitution relative to flat Logit. Check the welfare effects
-under both specifications.
+The nested fit reaches the flat-Logit boundary. The data and these
+calibration assumptions imply no extra substitution within the three-bank
+group. The two replacement scenarios both use the higher marginal value
+of deposits. The first keeps PNB's quality. The second preserves the total
+attractiveness of both old accounts at a common rate, holding rivals' rates
+fixed. The inclusive value expression below gives the replacement quality
+in flat or nested Logit.
 
 ```{r pnb-compare-nests}
-nested_two <- simulate(nested, merger)
-nested_one <- simulate(nested, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
-nested_harm <- c(CV(nested_two), CV(nested_one)) / 100 / 1e6
+bank_scenarios <- function(fit, sigma = 1) {
+  quality <- sigma * log(sum(exp(coef(fit)$meanval[parties] / sigma)))
+  list(
+    two = simulate(fit, counterfactual(ownership = pnb$ownerPost)),
+    one = simulate(fit, counterfactual(ownership = pnb$ownerPost, combine = TRUE)),
+    improved = simulate(fit, counterfactual(
+      ownership = pnb$ownerPost, combine = list(meanval = quality)))
+  )
+}
+flat_results <- bank_scenarios(flat)
+nested_results <- bank_scenarios(nested, coef(nested)$sigma[["Three largest"]])
+harm_millions <- function(results) vapply(results, CV, numeric(1)) / 100 / 1e6
 knitr::kable(data.frame(
-  "Merger scenario" = c("Two accounts", "One account at PNB quality"),
-  "Flat Logit" = unname(harm_millions), "Three-bank nest" = nested_harm,
+  Scenario = c("Two accounts", "One account at PNB quality", "One improved account"),
+  `Flat Logit` = unname(harm_millions(flat_results)),
+  `Three-bank nest` = unname(harm_millions(nested_results)),
   check.names = FALSE), digits = 2,
-  caption = "Annual depositor harm relative to the pre-merger market (millions of 1960 dollars).")
+  caption = "Annual depositor harm relative to the premerger market (millions of 1960 dollars)")
 ```
 
-The fitted dissimilarity for the three largest banks is
-`r format(coef(nested)$sigma[["Three largest"]])`, the flat-Logit
-boundary. Both specifications give the same welfare prediction in each scenario.
+```{r pnb-deposit-rates}
+pre_rates <- calcPrices(flat)[parties]
+two_rates <- calcPrices(flat_results$two, pre = FALSE)[parties]
+round(cbind(preRatePct = pre_rates, jointRatePct = two_rates,
+  changeBasisPoints = 100 * (two_rates - pre_rates)), 3)
+one_rates <- vapply(flat_results[c("one", "improved")], function(result) {
+  rates <- calcPrices(result, pre = FALSE)
+  unname(rates[setdiff(names(rates), pnb$bank)])
+}, numeric(1))
+round(one_rates, 3)  # Annual deposit rates for the replacement accounts (%)
+```
+
+At PNB's existing quality, the single account pays a higher rate than
+either account under common ownership, but produces the largest loss.
+The improved account reduces that loss. See `?pnb` for the data source
+and the comparison with premerger rates.
 
 ### Procurement auctions and bargaining
 
@@ -993,42 +858,11 @@ original win share gives the bid's conditional margin. The sum of these
 margins weighted by win shares gives the supplier's expected rent per
 opportunity. This calculation requires disjoint supplier portfolios.
 
-In the four-bidder example of @miller2014, only bidder 2's cost is
-known. Its conditional margin is $154{,}000 - 101{,}000 = 53{,}000$ dollars.
-Use that margin to calibrate the model and inspect the implied costs
-before merging bidders 2 and 3.
-
-```{r auction-costs}
-auction_fit <- with(procurement, calibrate("logit", "auction2nd",
-  prices = prices, shares = shares, margins = prices - costs,
-  ownerPre = ownerPre, labels = product, normIndex = 2))
-data.frame(bidder = procurement$product, payment = procurement$prices,
-           known_cost = procurement$costs, implied_cost = calcMC(auction_fit))
-```
-
-The warning points to bidder 1. Its implied margin exceeds its entire
-winning payment. Matching bidder 2's cost closely gives us no assurance
-that the other costs are plausible. Investigate the payment data and
-model assumptions before relying on the following predictions.
-
-```{r auction-outcomes}
-auction_result <- simulate(auction_fit, counterfactual(ownership = procurement$ownerPost))
-data.frame(
-  win_pre = calcShares(auction_result, pre = TRUE, revenue = FALSE),
-  win_post = calcShares(auction_result, pre = FALSE, revenue = FALSE),
-  payment_pre = calcPrices(auction_result, pre = TRUE, exAnte = FALSE),
-  payment_post = calcPrices(auction_result, pre = FALSE, exAnte = FALSE)
-)
-c(
-  pre = sum(calcPrices(auction_result, pre = TRUE, exAnte = TRUE)),
-  post = sum(calcPrices(auction_result, pre = FALSE, exAnte = TRUE))
-)
-```
-
-The merger leaves each product's win probability unchanged and raises the
-payments when bidder 2 or 3 wins. With `exAnte = TRUE`, each product's payment is
-weighted by its win probability. Summing those contributions gives expected
-payments to suppliers per procurement opportunity.
+In the [Bazaarvoice and PowerReviews example](https://oligopod.github.io/antitrust/reference/procurement.html),
+calibration matches Bazaarvoice's observed margin. The in-house alternative's
+implied markup exceeds its entire winning payment, which yields a
+negative marginal cost. Inspect fitted costs before relying on the predicted
+change in payments.
 
 #### Second-price auctions with capacity
 
@@ -1249,68 +1083,10 @@ the price levels with `calcPricesHypoMon()`.
 
 ## Merger screens across synthetic markets {#optional-study-of-merger-screens-across-synthetic-markets}
 
-How well do merger screens track price effects as shares and costs vary?
-We generate 20 Bertrand–Logit markets with three single-product firms and
-an active reference firm, then merge firms 1 and 2 in each market. We compare
-the change in HHI at baseline shares and the merging products' mean CMCR
-with two outcomes. One averages the merging products' percentage price
-changes, and the other measures the change in the cost of the original basket.
-
-A solver can return prices with a warning. For each draw we check the
-post-merger pricing equations and record the largest gap between the
-actual and implied markup, scaled by the largest of one, absolute price
-and absolute marginal cost. A failed check rejects the draw.
-
-```{r synthetic-batch}
-merge_first_two <- counterfactual(ownership = c(Prod2 = 1))
-
-screen_market <- function(fit) {
-  shares_pre <- calcShares(fit)
-  result <- simulate(fit, merge_first_two)
-  checks <- checkEquilibrium(result)
-  pricing <- subset(checks, stage == "post" & check == "stationarity")
-  if (!nrow(pricing) || any(pricing$status != "pass"))
-    stop("Post-merger pricing conditions failed or were unavailable")
-
-  c(delta_hhi = 2 * shares_pre[[1]] * shares_pre[[2]] * 10000,
-    merging_price_pct = 100 * mean(calcPriceDelta(result)[1:2]),
-    market_price_pct = 100 * calcPriceDelta(result, market = TRUE, index = "laspeyres"),
-    cmcr_pct = mean(cmcr(result, rel = "cost")),
-    max_scaled_foc = max(pricing$value))
-}
-
-batch <- simulate_markets(
-  n = 20, generator = synthetic_market, realizer = screen_market,
-  demand = "logit", supply = "bertrand", n_firms = 3, n_products = 1,
-  cost_rule = "uniform", cost_range = c(50, 100), seed = 101,
-  seed_schedule = "legacy"
-)
-```
-
-A solver warning about small steps (`termcd = 2`) can appear even
-when the postmerger prices satisfy the pricing equations. Inspect the
-number of accepted draws and the largest scaled residual.
-
-```{r synthetic-check}
-print(batch)
-sim_summary <- as.data.frame(do.call(rbind, Filter(Negate(is.null), batch$markets)))
-c(max_scaled_residual = max(sim_summary$max_scaled_foc))
-round(cor(sim_summary[c("delta_hhi", "cmcr_pct")],
-          sim_summary[c("merging_price_pct", "market_price_pct")]), 2)
-```
-
-The legacy seed schedule reproduces the 20 draws for this example, and
-all 20 produce results. The largest scaled
-residual is `r format(max(sim_summary$max_scaled_foc), digits = 2, scientific = TRUE)`
-in this run, so the simulated prices closely satisfy the first-order
-conditions. In this batch, concentration changes track the market-basket
-price change more closely, while CMCR tracks the merging products' average
-price change more closely. To study a different market design, check model
-support, rejected draws and residuals before comparing the correlations.
-
-For a larger experiment, see [Monte Carlo experiments](MonteCarlo.html).
-It uses a separate outside option, compares cost and quality changes on the same
-draws and shows how to recover an individual market from its seed.
+To compare simulated mergers across markets with different shares and
+costs, see [Monte Carlo experiments](MonteCarlo.html). The guide shows how
+to reproduce individual draws and check the pricing conditions before
+comparing outcomes.
 
 ## Calibration inputs
 

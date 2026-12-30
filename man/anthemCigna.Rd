@@ -6,10 +6,9 @@
 \title{Anthem and Cigna in national employer auctions}
 \format{
 A three-row data frame. \code{product} identifies the bidder. \code{shares}
-are rounded win probabilities. \code{dollarMargin} treats Anthem's
-illustrative 24.50 dollars per month as a margin per win. The paper's
-intended convention is unclear. The percentage comparison does not use
-this margin. Other bidders' margins are missing.
+are rounded win probabilities. \code{dollarMargin} records the study's
+illustrative 24.50 dollars per month for Anthem. The example uses only
+shares and dissimilarity, so it needs no dollar margin or fee assumption.
 The attributes \code{theta} and \code{winAfterLoss} give the fitted
 within-nest dissimilarity parameter (one for flat Logit) and reported
 conditional win frequencies. The latter are interpreted as diversion
@@ -22,60 +21,43 @@ probabilities under the paper's runner-up assumption.
 anthemCigna
 }
 \description{
-Anthem and Cigna competed for contracts to provide health benefits to
-large national employers. When the insurers rank first and second, the
-runner-up limits the fee the winner can charge. Their proposed merger
-would remove that constraint. The example estimates that the merger
-would raise the firms' combined expected profit by 13 percent under
-flat Logit and 46 percent under nested Logit.
+How much does closer substitution raise the profit gain from the
+merger? In the study's second-score auction model, the combined
+insurers' expected profit rises about 13 percent under flat Logit
+and 46 percent under nested Logit. When Anthem and Cigna finish
+first and second, the runner-up limits the fee the winner can
+charge. Grouping them in one nest makes those close finishes more
+likely, increasing the value of removing the runner-up.
 }
 \details{
-The nested Logit model groups Anthem and Cigna in one nest and combines
-all other bidders into a single alternative. The example applies the
-paper's surplus formula to compare the merged firm's expected profit
-with the sum of the insurers' separate expected profits. The common
-scale factor cancels in the percentage change. In this auction model,
-employers lose the same dollar amount that the insurers gain.
-Converting that loss to a percentage fee increase requires baseline fees.
+The example evaluates the paper's expected-profit formula with the
+reported win shares and fitted dissimilarity parameter. The common
+markup scale cancels. Employers lose the same amount that the firms
+gain in this model. Baseline fees are needed to express the loss as
+a percentage fee increase.
 
-The example uses the paper's fitted \code{theta}. Under the runner-up
-assumption, flat Logit matches the 18 percent figure for Cigna replacing
-Anthem. Nested Logit matches the 61 percent figure for Anthem replacing
-Cigna but implies 38 percent in the reverse direction. One nest
-parameter cannot match both reported conditional frequencies. The
-\href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/anthem.md}{independent check}
-examines the direction of the conditioning event in footnote 5.
-Evaluating the formula at the paper's fitted parameter uses the win
-shares directly. Calibrating with \code{auction2nd.logit.nests()}
-requires two observed margins, while these data contain one illustrative
-margin.
+The nested auction constructor \code{auction2nd.logit.nests()} calibrates
+the model using two observed margins. The public inputs here give only
+one illustrative margin. See the
+\href{https://oligopod.github.io/ioverse/experiments/case-replication/anthem.html}{replication notes}
+for the interpretation of the reported runner-up frequencies.
 
 A federal court blocked the merger on February 8, 2017. The D.C. Circuit
 affirmed on April 28, 2017.
 \href{https://www.justice.gov/atr/case/us-and-plaintiff-states-v-anthem-inc-and-cigna-corp}{DOJ case}.
 }
 \examples{
-s <- anthemCigna$shares[1:2] / sum(anthemCigna$shares)
-total <- sum(s)
-profitGain <- function(theta) {
-  # Compare expected joint profit with the sum of expected standalone profits.
-  before <- -log1p(-total * (1 - (1 - s / total)^theta))
-  after <- -log1p(-total)
-  100 * (after / sum(before) - 1)
+d <- anthemCigna
+shares <- d$shares[d$product \%in\% c("Anthem", "Cigna")] / sum(d$shares)
+jointShare <- sum(shares)
+profitGainPct <- function(theta) {
+  # Expected profits from the study, in a common normalization.
+  separate <- -log1p(-jointShare * (1 - (1 - shares / jointShare)^theta))
+  combined <- -log1p(-jointShare)
+  100 * (combined / sum(separate) - 1)
 }
-theta <- attr(anthemCigna, "theta")
-profitGainPct <- c(flat = profitGain(1), nested = profitGain(theta))
-round(profitGainPct, 1)
-
-# Remove each winner in turn. Divide the other insurer's gain by the lost share.
-replacement <- function(theta) {
-  remaining <- total * (1 - s / total)^theta
-  newShare <- remaining / (remaining + 1 - total)
-  (newShare - rev(s)) / s
-}
-replacementPct <- 100 * cbind(reported = attr(anthemCigna, "winAfterLoss"),
-  flat = replacement(1), nested = replacement(theta))
-round(replacementPct, 1)
+round(c(flatLogitProfitGainPct = profitGainPct(1),
+  nestedLogitProfitGainPct = profitGainPct(attr(d, "theta"))), 1)
 }
 \references{
 \insertAllCited{}

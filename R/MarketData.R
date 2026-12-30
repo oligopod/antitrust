@@ -1,24 +1,19 @@
 #' Beer prices and multiproduct ownership
 #'
-#' This hypothetical merger combines Budweiser (Bud) and Old Style.
-#' The data come from Dominick's supermarkets in the Chicago area.
-#' Miller already sells both regular and light beer. The
-#' example asks how each brewer sets prices when customers who switch
-#' brands may still buy from the same brewer.
+#' Why does Budweiser's price rise more than twice as much as Old Style's
+#' in this hypothetical Chicago-area merger? Under Logit, about 18 percent
+#' of the sales Bud loses after a small price increase divert to Old Style,
+#' compared with 8 percent in the other direction. Common ownership lets
+#' Bud keep more of those lost sales. Simulated prices rise 6.61 percent
+#' for Bud and 3.17 percent for Old Style.
 #'
-#' Use \code{shares} for Logit and \code{revenueShares} for CES. Each set
-#' of shares sums to one, leaving no outside share. Rounding can cause
-#' small differences between the reported revenue shares and those
-#' calculated from prices and unit shares. The model treats each of the two
-#' residual categories as a separate firm.
-#'
-#' Under Logit, about 18 percent of the sales Bud loses from a small price
-#' increase divert to Old Style, compared with about 8 percent in the other
-#' direction. Common ownership lets Bud retain more of those lost sales.
-#' The model predicts price increases of 6.61 percent for Bud and 3.17
-#' percent for Old Style. The single price coefficient fits Bud's margin
-#' about 5 percentage points below the supplied value and Miller Lite's
-#' about 6 points above it.
+#' Use \code{shares} for Logit and \code{revenueShares} for CES. Both sum to one,
+#' leaving no outside share. Rounding can produce small discrepancies
+#' between the reported revenue shares and those calculated from prices
+#' and unit shares. Miller already sells regular and light beer, and the
+#' model treats each of the two residual categories as a separate firm.
+#' The single Logit price coefficient fits Bud's margin about 5 percentage
+#' points below the supplied value and Miller Lite's about 6 points above it.
 #'
 #' This hypothetical acquisition has no agency decision or decision date.
 #' The \href{https://oligopod.github.io/trade/articles/Reference.html}{trade tariff example}
@@ -42,7 +37,7 @@
 #' @examples
 #' fit <- with(beer, antitrust::calibrate("logit", "bertrand", prices = prices,
 #'   shares = shares, margins = margins, ownerPre = ownerPre, labels = product))
-#' d <- diversion(fit)
+#' d <- diversion(fit, revenue = FALSE)
 #' round(100 * c(budToOldStyle = d["BUD", "OLD STYLE"],
 #'               oldStyleToBud = d["OLD STYLE", "BUD"]), 2)
 #' result <- simulate(fit, counterfactual(ownership = beer$ownerPost))
@@ -55,40 +50,27 @@
 
 #' Bazaarvoice and PowerReviews procurement
 #'
-#' Bazaarvoice acquired PowerReviews in 2012. Both offered platforms that
-#' retailers used to collect and display customer ratings and reviews. The
-#' example asks how much more a retailer might pay for a contract after the
-#' two platforms come under common ownership.
+#' How plausible are the costs behind the simulated merger effects?
+#' The second-score auction model implies that an in-house build costs
+#' about minus $13,483. That alternative's implied markup exceeds its
+#' entire baseline payment. Check that cost before relying on the
+#' predicted increases in payments to Bazaarvoice and PowerReviews.
 #'
-#' Bidders 2 and 3 represent Bazaarvoice and PowerReviews. The shares
-#' identify bidder 4 with other vendors (3 percent) and bidder 1 with an
-#' in-house build. Miller's rounded shares sum to 99 percent. The example
-#' uses the residual 29 percent for an in-house build, compared with 28
-#' percent in the article. The second-score Logit model uses win frequencies
-#' and Bazaarvoice's dollar margin to infer the other bidders' margins.
-#' Bazaarvoice's cost is the only available proxy and its utility sets the
-#' normalization. The Bertrand example uses proportional margins.
+#' The platforms competed for contracts to collect and display customer
+#' ratings and reviews. Common ownership removes an independent bidder
+#' when the two vendors rank first and second. The model predicts
+#' increases of about $16,541 and $20,851, respectively, conditional on
+#' winning. Win probabilities are unchanged. The Bazaarvoice increase
+#' is 10.74 percent of its original payment. Miller's separate
+#' illustration reports 42 percent (2014, p. 206).
 #'
-#' In the auction model, common ownership raises payments conditional on
-#' winning by about $16,541 for Bazaarvoice and $20,851 for PowerReviews.
-#' Win probabilities stay fixed. The increase for Bazaarvoice is 10.74
-#' percent of its original payment, well below the illustrative 42 percent
-#' in Miller (2014, p. 206).
-#'
-#' With the rounded Panhans and Taragin inputs, Bertrand prices rise by
-#' about $20,587 for Bazaarvoice and $29,314 for PowerReviews. Their setup
-#' combines in-house builds and other vendors and uses a 34 percent margin
-#' for Bazaarvoice, so the comparison changes both conduct and inputs.
-#' In each model a fitted markup exceeds the baseline payment for an
-#' alternative, implying a negative marginal cost and triggering a warning.
-#' In the Bertrand example, the combined alternative costs about -$9,017
-#' and its predicted price rises 24.15 percent. That cost calls the price
-#' prediction into question.
-#'
-#' The Bertrand example solves in thousands of dollars for numerical
-#' stability. Its final check compares each predicted dollar markup with
-#' the markup implied by its owner's total share under Logit pricing.
-#' The largest difference is less than one cent.
+#' Only Bazaarvoice has a marginal cost proxy. The example uses its
+#' payment less that cost to infer the other bidders' markups from win
+#' frequencies. Miller's rounded shares sum to 99 percent, so the
+#' example uses a residual 29 percent for in-house builds in place of
+#' the reported 28 percent. A separate Bertrand calibration with
+#' different inputs combines in-house and other vendors and also yields
+#' a negative implied cost, about minus $9,017.
 #'
 #' In the Bazaarvoice case, a federal court found the completed acquisition
 #' unlawful on January 8, 2014. Its December 2, 2014 final judgment required
@@ -107,11 +89,11 @@
 #' @source \insertCite{miller2014;textual}{antitrust},
 #' \href{https://www.nathanhmiller.org/scoringauction.pdf#page=6}{p. 206},
 #' reports the alternatives, rounded shares and Bazaarvoice's payment and
-#' cost proxy. Other payments come from the earlier second-score Logit
-#' example (\href{https://github.com/oligopod/antitrust/blob/master/data-raw/markets.R}{inputs}). The share-weighted payment for
-#' bidders 1 and 4 rounds to the combined 37,183 dollars in the comparison.
-#' The comparison is from \insertCite{panhans2022;textual}{antitrust},
-#' Section 5, Table 1. For the published study see \insertCite{panhans2023;textual}{antitrust}.
+#' cost proxy. Other payments come from the earlier second-score Logit example
+#' (\href{https://github.com/oligopod/antitrust/blob/master/data-raw/markets.R}{inputs}).
+#' The separate Bertrand example uses Section 5, Table 1 of
+#' \insertCite{panhans2022;textual}{antitrust}. For the published study see
+#' \insertCite{panhans2023;textual}{antitrust}.
 #' @references \insertAllCited{}
 #' @seealso \code{\link{auction2nd.logit}}, \code{\link{calibrate}}
 #' @examples
@@ -123,28 +105,9 @@
 #' data.frame(bidder = bidders, costProxyDollars = procurement$costs,
 #'            fittedCostDollars = round(calcMC(auction_fit)),
 #'            paymentChangeIfWonDollars = round(calcPriceDelta(result, levels = TRUE)),
-#'            changePct = round(100 * calcPriceDelta(result, levels = TRUE) / procurement$prices, 2),
+#'            paymentChangeIfWonPct = round(100 * calcPriceDelta(result, levels = TRUE) /
+#'              procurement$prices, 2),
 #'            row.names = NULL)
-#'
-#' # Panhans and Taragin (2022), Table 1. Use the reported rounded values.
-#' p <- c(154, 84.08, 37.183)  # Thousands of dollars
-#' alternatives <- c("Bazaarvoice", "PowerReviews", "Self/Other")
-#' b <- antitrust::calibrate("logit", "bertrand", prices = p, shares = c(.40, .28, .32),
-#'   margins = c(.34, NA, NA), ownerPre = 1:3, labels = alternatives)
-#' owner <- c(1, 1, 3)
-#' merged <- simulate(b, counterfactual(ownership = owner))
-#' change <- calcPriceDelta(merged)
-#' cost <- calcMC(merged, pre = FALSE)
-#' data.frame(alternative = alternatives, fittedCostDollars = round(1000 * cost),
-#'            priceChangeDollars = round(1000 * p * change),
-#'            priceChangePct = round(100 * change, 2), row.names = NULL)
-#'
-#' # Dollar discrepancies in the postmerger Bertrand pricing equations.
-#' postShare <- calcShares(merged, pre = FALSE)
-#' ownerShare <- stats::ave(postShare, owner, FUN = sum)
-#' markup <- p * (1 + change) - cost
-#' implied <- -1 / (coef(b)$alpha * (1 - ownerShare))
-#' c(maxMarkupGapDollars = signif(1000 * max(abs(markup - implied)), 3))
 "procurement"
 
 #' Philadelphia National Bank deposit market
@@ -173,7 +136,7 @@
 #' estimated marginal values of deposits. The model predicts a rate of
 #' 0.377 percent at PNB's quality and 0.258 percent with improved quality.
 #' The data cannot tell us which quality assumption is more realistic.
-#' The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
+#' The \href{https://oligopod.github.io/ioverse/experiments/case-replication/pnb.html}{independent check}
 #' also varies the outside share.
 #'
 #' The extract lists 39 institutions by deposits, each with a distinct

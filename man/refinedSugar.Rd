@@ -21,27 +21,20 @@ paragraphs 91 and 94. For the auction model see \insertCite{miller2014;textual}{
 refinedSugar
 }
 \description{
-US Sugar agreed to acquire Imperial Sugar, a rival supplier of refined
-sugar. Because United Sugars marketed US Sugar's output, the example
-combines United and Imperial in the bidding model. With the government's
-narrower Georgia Plus shares, the model predicts United's winning
-payment would rise by USD 1.83, compared with USD 1.36 using the
-broader Southeast shares.
+With the narrower Georgia Plus shipment shares, the model predicts
+United's winning payment to rise by 18.3 percent of its premerger
+markup. With the broader Southeast shares, it rises by 13.6 percent
+of that markup. United marketed US Sugar's output, so the simulation
+assigns United and Imperial to the same owner after the deal.
 }
 \details{
-The example pools imports, rescales the rounded shipment shares to sum
-to one and treats them as probabilities of winning a contract. A
-reported zero may represent a small positive share. The shipment shares
-come from the public trial exhibit. For illustration, the model assigns
-every supplier a payment of 100 dollars and gives United a conditional
-dollar markup of 10. The trial simulation also used state shares and
-confidential margins, which would be needed to reproduce its estimates.
-
-Here \code{normIndex} sets United's mean value to zero. Its markup
-conditional on winning sets the dollar scale. In the narrower market,
-doubling that markup raises the predicted increase in United's winning
-payment from 1.83 to 3.67 dollars. Doubling the common starting payment
-alone leaves the dollar change unchanged.
+The example treats rounded shipment shares as win probabilities and
+pools imports into one alternative. It omits reported zero shares,
+which may include small suppliers. A unit markup for United sets the
+scale for the payment change, and the common starting payment enters
+neither the dollar change nor its ratio to that markup. The trial
+simulation also used state shares and confidential margins. Those
+inputs are needed to reproduce its dollar estimates.
 
 A federal court declined to block the acquisition on September 23, 2022.
 The district court rejected both proposed markets as too narrow because
@@ -51,25 +44,20 @@ The Third Circuit affirmed on July 13, 2023.
 \href{https://www2.ca3.uscourts.gov/opinarch/222806p.pdf}{Appeals opinion}.
 }
 \examples{
-payment_changes <- function(shipments, markup = 10, payment = 100) {
-  d <- refinedSugar[shipments > 0, ]
-  shares <- shipments[shipments > 0]
+paymentChangePctOfMarkup <- function(shipments) {
+  keep <- shipments > 0
+  d <- refinedSugar[keep, ]
+  shares <- shipments[keep] / sum(shipments[keep])
+  # Choose one unit of premerger markup for United and a common reference payment.
   fit <- with(d, antitrust::calibrate("logit", "auction2nd",
-    shares = shares / sum(shares), prices = rep(payment, nrow(d)),
-    margins = ifelse(product == "United", markup, NA_real_),
+    shares = shares, prices = rep(10, nrow(d)),
+    margins = ifelse(product == "United", 1, NA_real_),
     ownerPre = ownerPre, labels = product, normIndex = match("United", product)))
   merger <- simulate(fit, counterfactual(ownership = d$ownerPost))
-  calcPriceDelta(merger, levels = TRUE)[match(c("United", "Imperial"), d$product)]
+  100 * calcPriceDelta(merger, levels = TRUE)[["United"]]
 }
-# Dollar change in the winning payment under each geographic definition.
-paymentChangeUSD <- cbind(georgiaPlus = payment_changes(refinedSugar$narrow),
-  southeast = payment_changes(refinedSugar$broad))
-round(paymentChangeUSD, 2)
-# Change one dollar assumption at a time in the narrower market.
-sensitivityUSD <- cbind(base = paymentChangeUSD[, "georgiaPlus"],
-  doubleMarkup = payment_changes(refinedSugar$narrow, markup = 20),
-  doublePayment = payment_changes(refinedSugar$narrow, payment = 200))
-round(sensitivityUSD, 2)
+round(c(georgiaPlusPctOfMarkup = paymentChangePctOfMarkup(refinedSugar$narrow),
+  southeastPctOfMarkup = paymentChangePctOfMarkup(refinedSugar$broad)), 1)
 }
 \references{
 \insertAllCited{}

@@ -21,37 +21,39 @@ pp. 35--36, 51 and 75--78. \url{https://www.justice.gov/atr/case-document/file/4
 taxSoftware
 }
 \description{
-H&R Block proposed to acquire TaxACT in 2010. Both competed with
-Intuit's TurboTax to sell software to people preparing their own US tax
-returns. The government's expert predicted a TaxACT price increase of
-12.2 percent using share-based diversion and 10.5 percent using
-switching-based diversion. For H&R Block the estimates were 2.5 and
-2.2 percent.
+Does using actual switching change which tax-preparation customers
+face the largest predicted price increase? Both of the government's
+simulations put TaxACT first. Its price rises 12.2 percent when
+diversion is proportional to market shares and 10.5 percent when
+diversion comes from observed switching. Both predictions for H&R
+Block are closer to 2 percent.
 }
 \details{
-Internal Revenue Service (IRS) records track changes in filing method
-or provider from one tax year to the next. The expert used observed
-switching as a proxy for diversion, the fraction of customers lost
-after a price increase who choose a particular alternative. Switching
-can also reflect changes in filing needs.
+For share-based diversion, H&R Block accounts for about 18 percent
+of the alternatives to TaxACT, while TaxACT accounts for about 15
+percent of the alternatives to H&R Block. The switching input uses
+changes in provider or filing method observed in Internal Revenue
+Service records. These changes can also reflect different filing
+needs from year to year. The public data store the two sets of price
+predictions. Reestimating the simulations requires the underlying
+switching estimates and calibration inputs.
 
-The reported shares imply an increase of about 399 points in the
-Herfindahl-Hirschman Index (HHI). Exact index levels require separate
-shares for the firms in \code{Other}. Their combined contribution
-cancels in the merger-related change. The example compares the
-expert's published predictions directly.
+The reported shares imply a 399-point increase in the
+Herfindahl-Hirschman Index (HHI). That change depends only on
+the two merging shares. Index levels require separate shares
+for the firms grouped in \code{Other}.
 
 A federal court blocked the acquisition on October 31, 2011. The court
 released its public opinion on November 10, 2011.
 \href{https://www.justice.gov/atr/case/us-v-hr-block-inc-et-al}{DOJ case}.
 }
 \examples{
-changeHHIPoints <- with(taxSoftware, HHI(shares, ownerPost) - HHI(shares, ownerPre))
-c(increaseHHIPoints = round(changeHHIPoints, 1))
-with(subset(taxSoftware, !is.na(switching)),
-     data.frame(product, share_based_pct = 100 * proportional,
-                switching_based_pct = 100 * switching,
-                gap_pp = round(100 * (proportional - switching), 1)))
+d <- subset(taxSoftware, product \%in\% c("HRBlock", "TaxACT"))
+data.frame(product = d$product,
+  shareBasedDiversionToPartnerPct = round(100 * rev(d$shares) / (1 - d$shares), 1),
+  shareBasedPriceIncreasePct = 100 * d$proportional,
+  switchingBasedPriceIncreasePct = 100 * d$switching)
+c(increaseHHIPoints = round(20000 * prod(d$shares)))
 }
 \references{
 \insertAllCited{}

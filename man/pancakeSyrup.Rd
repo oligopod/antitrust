@@ -54,19 +54,31 @@ acquisition month. No separate public FTC or DOJ decision was identified.
 \examples{
 d <- pancakeSyrup
 w <- with(d, prices * shares)
-relativeChange <- function(brand) {
+merger <- function(brand) {
   i <- match(brand, d$product)
   fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
     shares = w / sum(w), ownerPre = ownerPre, labels = product,
     knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
-  result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-  ratio <- 1 + calcPriceDelta(result)
+  simulate(fit, counterfactual(ownership = d$ownerPost))
+}
+logCabin <- merger("LogCabin")
+butterworth <- merger("MrsButterworth")
+
+# Compare baseline price sensitivity and margins before interpreting the merger.
+baseline <- function(x) {
+  c(butterworthElasticity = elast(x, pre = TRUE)["MrsButterworth", "MrsButterworth"],
+    logCabinMarginPct = 100 * calcMargins(x, pre = TRUE)[["LogCabin"]])
+}
+round(rbind(usingLogCabin = baseline(logCabin),
+  usingMrsButterworth = baseline(butterworth)), 2)
+
+relativePct <- function(x) {
+  ratio <- 1 + calcPriceDelta(x)
   100 * (ratio / ratio[d$product == "Private"] - 1)
 }
 data.frame(brand = d$product, studyPct = round(100 * expm1(d$effect), 2),
-  usingLogCabinPct = round(relativeChange("LogCabin"), 2),
-  usingMrsButterworthPct = round(relativeChange("MrsButterworth"), 2),
-  row.names = NULL)
+  usingLogCabinPct = round(relativePct(logCabin), 2),
+  usingMrsButterworthPct = round(relativePct(butterworth), 2), row.names = NULL)
 }
 \references{
 \insertAllCited{}

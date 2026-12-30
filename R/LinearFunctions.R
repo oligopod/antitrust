@@ -87,10 +87,12 @@
 #' @references \insertRef{Haefen2002}{antitrust}
 #' @examples
 #' ## Direct Linear constructor (compatibility/convenience interface).
+#' products <- c("A", "B", "C")
 #' result <- linear(c(2.9, 3.4, 2.2), c(650, 998, 1801),
 #'   c(.435, .417, .370), ownerPre = c("A", "B", "C"),
-#'   ownerPost = c("A", "A", "C"))
-#' calcPrices(result, pre = FALSE)
+#'   ownerPost = c("A", "A", "C"), labels = products)
+#' data.frame(product = products,
+#'   priceChangePct = round(100 * calcPriceDelta(result), 2))
 #'
 #' @include HHIFunctions.R
 NULL

@@ -22,14 +22,18 @@ inBev
 }
 \description{
 How would beer prices change if InBev retained Labatt USA when it bought
-Anheuser-Busch? \insertCite{romeo2012;textual}{antitrust} simulated this merger with mixed Logit
-demand. The example fits a simple Logit model to the reported brands
-and compares the predicted price changes.
+Anheuser-Busch? Both simulations predict the largest increases among the
+merging brands for Labatt's and Labatt's Light. Holding marginal costs
+fixed, simple Logit predicts increases of 5.34 and 4.64 percent. The
+mixed Logit study predicts 3.48 and 3.46 percent. The study covers
+more products and allows richer substitution.
+}
+\details{
 The DOJ announced the Labatt USA divestiture on November 14, 2008.
 The \href{https://www.justice.gov/atr/case-document/file/499376/dl}{final judgment}
 was filed on August 11, 2009.
-}
-\details{
+
+
 The example keeps Miller and Coors separate, as in Table 5. The 23 published brands account for 29.57 percent of the
 market in the combined Buffalo-Rochester grocery scanner data. The
 denominator includes the outside option, so these shares cannot be
@@ -48,14 +52,6 @@ Dividing by each brand's proportional margin gives its implied price
 index. This normalization determines the units of the index. The implied
 relative prices depend on the Logit restriction. No dollar prices are
 observed here. Changing the common scale leaves percentage effects intact.
-
-With marginal costs held fixed, the two Labatt brands have the largest
-price increases among the merging brands in both simulations. The simple
-Logit example predicts increases of 5.34 and 4.64 percent for Labatt's and
-Labatt's Light, compared with 3.48 and 3.46 percent in the paper. The paper
-uses 163 products and richer substitution patterns, so both substitution
-and product coverage can contribute to the gap. Only the paper's
-premerger shares and margins enter the fit.
 }
 \examples{
 d <- inBev
