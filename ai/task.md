@@ -1,5 +1,7 @@
 # Task List
 
+> Historical LogitBLP development notes. See the [current test guide](../tests/testthat/TESTING.md) for verification.
+
 - [x] Locate and read `LOGITBLP` class definition <!-- id: 0 -->
 - [x] Identify elasticity calculation methods <!-- id: 1 -->
 - [x] Verify product elasticity formula <!-- id: 2 -->

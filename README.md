@@ -195,4 +195,4 @@ Link a fix to its issue with `Fixes #123` in the pull request description.
 GitHub closes the issue when the pull request merges into `master`.
 
 Contributor tests and extended numerical tiers are described in the
-[test audit](https://github.com/oligopod/antitrust/blob/master/TEST_SUITE_AUDIT.md).
+[test audit](https://github.com/oligopod/antitrust/blob/master/tests/testthat/TESTING.md).

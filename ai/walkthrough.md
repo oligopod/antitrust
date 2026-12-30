@@ -1,5 +1,7 @@
 # LogitBLP Elasticity Fix Walkthrough
 
+> Historical LogitBLP development notes. See the [current test guide](../tests/testthat/TESTING.md) for verification.
+
 ## Summary
 I have fixed the elasticity calculations in the `LogitBLP` class. The previous implementation had incorrect formulas for shares and elasticities when using a nesting parameter (`sigmaNest < 1`). I also updated the market elasticity calculation to be consistent with the product elasticity matrix.
 

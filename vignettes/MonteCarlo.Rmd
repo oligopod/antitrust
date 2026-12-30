@@ -65,6 +65,10 @@ share using `synthetic_market()`. With one unit of potential buyers,
 inside sales are 0.80. A firm with half of sales serves 40% of
 potential buyers.
 
+The generator selects the Antitrust Logit Model (ALM) by its demand
+name, `"LogitALM"`. It has no separate `variant` argument. Here we choose
+the outside share ourselves so we can check the resulting market.
+
 ```{r fit-design}
 fit_market <- function(d) {
   market <- synthetic_market("LogitALM", "bertrand",
@@ -94,6 +98,10 @@ anchors utility in the synthetic market. Passing that price as
 `priceOutside` keeps the outside option on the same scale. We check that
 the fit recovers the original shares and costs, then save the baseline
 prices to check each merger without solving again.
+
+With an outside good, `solver = "zeta"` updates prices using the firms'
+pricing conditions. If the candidate prices fail those conditions,
+the usual solver takes over.
 
 ```{r one-merger}
 deal <- counterfactual(ownership = c(Prod2 = 1),
@@ -159,8 +167,8 @@ For each product the Logit–Bertrand markup equals $1/[a(1-S)]$,
 where $S$ is its owner's combined share. We check this against prices
 and costs. We also recover the change in willingness to pay from the
 change in each product's log odds relative to buying nothing, adding
-back its price change. With unchanged quality the welfare measure
-must agree with `-CV(result)`.
+back its price change. The outside-share calculation must agree with
+`-CV(result)` in every scenario, including those with quality changes.
 
 ```{r checks}
 check_result <- function(baseline, result, s, a, wtp, gain) {
@@ -174,7 +182,7 @@ check_result <- function(baseline, result, s, a, wtp, gain) {
   target <- replace(numeric(length(s)), 2, wtp)
   stopifnot(all(p > 0), all(s > 0), sum(s) < 1, gap < 1e-6,
             max(abs(shift - target)) < 1e-5)
-  if (wtp == 0) stopifnot(abs(gain + CV(result)) < 1e-6)
+  stopifnot(abs(gain + CV(result)) < 1e-6)
   gap
 }
 ```

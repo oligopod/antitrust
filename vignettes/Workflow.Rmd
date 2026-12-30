@@ -344,6 +344,10 @@ zero here, so `meanval = 0` gives the entrant the same utility intercept
 before its price enters demand. Compare it with `coef(fit)$meanval` for
 the incumbent products.
 
+With product names, `exit` lists the products to remove. A logical vector
+instead marks products that stay active. Here `exit = c(TRUE, TRUE, FALSE)`
+has the same effect as `exit = "Prod3"`.
+
 ```{r products}
 exit_result <- simulate(fit, counterfactual(exit = "Prod3"))
 entrant_result <- simulate(fit, counterfactual(

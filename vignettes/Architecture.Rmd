@@ -62,8 +62,8 @@ for standard second-score Logit. Use `summary(fit)` to inspect calibration and
 
 ## S4 class hierarchy {#s4-relationships-that-affect-behavior}
 
-Inheritance shows where classes share storage and inherit methods. Each
-indented class in the tree extends the class above it.
+Each indentation level shows one step of inheritance. Classes on the
+same line share a parent. The tree omits the ALM variants for brevity.
 
 ```text
 StructuralFit (virtual)
@@ -71,22 +71,31 @@ StructuralFit (virtual)
 
 Antitrust
   ├─ Bertrand
+  │   ├─ Bargaining
   │   ├─ Linear
   │   │   ├─ LogLin
-  │   │   └─ AIDS ── PCAIDS ── PCAIDSNests
+  │   │   └─ AIDS
+  │   │       └─ PCAIDS
+  │   │           └─ PCAIDSNests
   │   ├─ Logit
   │   │   ├─ LogitNests, LogitCap, LogitCournot, MonComLogit
-  │   │   ├─ LogitBLP ── CournotBLP, MonComBLP
-  │   │   ├─ Auction2ndLogit ── Auction2ndBLP
-  │   │   ├─ BargainingLogit ── BargainingBLP
-  │   │   └─ CES ── CESNests, CESCournot, Auction2ndCES,
-  │   │             BargainingCES, MonComCES
-  │   └─ Cournot ── Stackelberg
+  │   │   ├─ LogitBLP
+  │   │   │   └─ CournotBLP, MonComBLP
+  │   │   ├─ Auction2ndLogit
+  │   │   │   └─ Auction2ndBLP, Auction2ndLogitNests, Bargaining2ndLogit
+  │   │   ├─ BargainingLogit
+  │   │   │   └─ BargainingBLP
+  │   │   └─ CES
+  │   │       ├─ CESNests, CESCournot, BargainingCES, MonComCES
+  │   │       └─ Auction2ndCES
+  │   │           └─ Bargaining2ndCES
+  │   └─ Cournot
+  │       └─ Stackelberg
   └─ Auction2ndCap
-
-Counterfactual ── contains CounterfactualStep objects
-CounterfactualPath ── contains model S4 results
 ```
+
+A `Counterfactual` contains `CounterfactualStep` objects. A
+`CounterfactualPath` contains the model results for those steps.
 
 For example, `CES` extends `Logit` and `Cournot` extends `Bertrand` to reuse
 S4 infrastructure. The concrete classes still determine the demand or conduct

@@ -1,5 +1,7 @@
 # Fix LogitBLP Elasticity Calculations
 
+> Historical LogitBLP development notes. See the [current test guide](../tests/testthat/TESTING.md) for verification.
+
 The `elast` method for `LogitBLP` in `R/ElastMethods.R` contains incorrect formulas for share calculation and elasticity matrices when `sigmaNest` (nesting parameter) is not 1.
 
 ## User Review Required
