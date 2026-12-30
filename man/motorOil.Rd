@@ -24,31 +24,36 @@ For the published study see \insertCite{weinberg2013;textual}{antitrust}.
 motorOil
 }
 \description{
-Pennzoil acquired Quaker State in 1998, combining two leading US motor
-oil brands. Using Quaker State's own-price elasticity, the model
-predicts an 8.6 log point price increase for Quaker State relative to
-store brands, close to the paper's retrospective estimate of 7.65.
-Using Pennzoil's elasticity gives 15.3.
+How much did Quaker State's price rise relative to store brands after
+Pennzoil bought it in 1998? The study estimates about 8 percent.
+The same model of price competition predicts about 9 or 17 percent,
+depending on how sensitive buyers are to price.
 }
 \details{
-Table 1 labels the shares as volume shares, while the text describes
-them as revenue shares. The example follows the table and multiplies
-each share by its price before normalizing. To follow the text instead,
-use the reported shares directly as expenditure shares.
+Both simulations assume that firms set prices to maximize profit
+(Bertrand competition). The demand model, a proportionally calibrated
+Almost Ideal Demand System (PCAIDS), uses one brand's price sensitivity
+to infer how demand for all brands responds to prices. It cannot
+match both brands' estimates at once.
 
-The example fits a proportionally calibrated Almost Ideal Demand
-System (PCAIDS) using one brand's estimated own-price elasticity at a
-time. Both fits assume a market elasticity of -1 and treat store brands
-as one competitor. The first column gives the paper's retrospective
-difference-in-differences estimates. The other two give the example's
-predictions. All three measure log price changes relative to store
-brands, multiplied by 100.
+Using Quaker State's estimate, a 1 percent increase in its price
+reduces its sales by about 3.4 percent. Using Pennzoil's estimate
+instead implies that Quaker State loses only 2.1 percent of sales.
+Pennzoil's implied premerger margin also rises from 36 to 55 percent
+of its price. The merged firm loses fewer Quaker State sales when it
+raises that price and earns more on each sale it recaptures through
+Pennzoil. That helps explain the larger prediction.
 
-Changing the calibration elasticity from Pennzoil's -1.81 to Quaker
-State's -3.44 changes substitution across all brands. The retrospective
-estimates for rival brands vary, including a 4.32 log point decline
-for Havoline relative to store brands. The comparison leaves the
-sources of the differences across brands unresolved.
+For Castrol, a rival, both simulations predict almost no change
+relative to store brands. The study estimates an increase of about
+8 percent. Matching Quaker State alone would miss this discrepancy.
+
+The study compares changes in log prices for each brand with those
+for store brands (equation 10). The example converts the estimates
+to percentages and measures simulated price changes relative to the
+same benchmark. Both fits use a market elasticity of -1 and treat
+store brands as one competitor. Following the Table 1 heading, the
+example converts volume shares to expenditure shares using prices.
 
 The transaction closed on December 30, 1998. The cited filing gives the
 closing date. No separate public FTC or DOJ decision was identified.
@@ -57,19 +62,32 @@ closing date. No separate public FTC or DOJ decision was identified.
 \examples{
 d <- motorOil
 w <- with(d, prices * shares)
-relativeChange <- function(brand) {
+# Fit the same price-setting model using one brand's elasticity at a time.
+merger <- function(brand) {
   i <- match(brand, d$product)
   fit <- with(d, antitrust::calibrate("pcaids", "bertrand", prices = prices,
     shares = w / sum(w), ownerPre = ownerPre, labels = product,
     knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
-  result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-  change <- log1p(calcPriceDelta(result))
-  100 * (change - change[d$product == "Private"])
+  simulate(fit, counterfactual(ownership = d$ownerPost))
 }
-logPoints <- cbind(retrospective = 100 * d$effect,
-  pennzoilElasticity = relativeChange("Pennzoil"),
-  quakerElasticity = relativeChange("Quaker"))
-round(logPoints, 2)
+quaker <- merger("Quaker")
+pennzoil <- merger("Pennzoil")
+
+# What changes about the market before the merger?
+baseline <- function(x) {
+  c(quakerElasticity = elast(x, pre = TRUE)["Quaker", "Quaker"],
+    pennzoilMarginPct = 100 * calcMargins(x, pre = TRUE)[["Pennzoil"]])
+}
+round(rbind(usingQuaker = baseline(quaker), usingPennzoil = baseline(pennzoil)), 2)
+
+# Percentage change in each brand's price relative to store brands.
+relativePct <- function(x) {
+  ratio <- 1 + calcPriceDelta(x)
+  100 * (ratio / ratio[d$product == "Private"] - 1)
+}
+data.frame(brand = d$product, studyPct = round(100 * expm1(d$effect), 2),
+  usingQuakerPct = round(relativePct(quaker), 2),
+  usingPennzoilPct = round(relativePct(pennzoil), 2), row.names = NULL)
 }
 \references{
 \insertAllCited{}

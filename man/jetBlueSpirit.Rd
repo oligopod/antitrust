@@ -5,15 +5,14 @@
 \alias{jetBlueSpirit}
 \title{JetBlue and Spirit on two Boston routes}
 \format{
-Four carrier-route rows. \code{route} identifies Boston to
-Orlando (BOS-MCO) or Las Vegas (BOS-LAS). \code{carrier} names the airline.
-\code{shares} and \code{guppi} are the plaintiffs' passenger fractions
-(2021 Q3 through 2022 Q2) and proportional GUPPIs from the separate
-pricing pressure table. \code{fare} is the US Department of Transportation
-(DOT) average fare in dollars
-for \code{quarter} (2022 Q2 for BOS-MCO and 2022 Q1 for BOS-LAS).
-These rows report both carriers' fares. \code{fareQuarterShare} is the
-corresponding DOT quarterly passenger fraction.
+Four rows, one per airline and route. \code{route} identifies
+Boston to Orlando (BOS-MCO) or Boston to Las Vegas (BOS-LAS).
+\code{carrier} names the airline. \code{shares} and \code{guppi} are
+the plaintiffs' passenger shares (2021 Q3 through 2022 Q2) and gross
+upward pricing pressure indices, both in fractions (0.05 means 5 percent).
+\code{fare} is the US Department of Transportation (DOT) average fare in
+dollars for \code{quarter} (2022 Q2 for BOS-MCO and 2022 Q1 for BOS-LAS).
+\code{fareQuarterShare} is the DOT passenger share for that quarter.
 }
 \source{
 United States and plaintiff states (2023), December 5 closing slides, pp. 11-12,
@@ -26,53 +25,50 @@ For airline merger simulation methods see \insertCite{peters2006;textual}{antitr
 jetBlueSpirit
 }
 \description{
-JetBlue proposed to acquire Spirit, an ultra-low-cost carrier. Both
-airlines flew from Boston to Orlando and Las Vegas. If Spirit raised its
-fares, some passengers might switch to higher-priced JetBlue tickets.
-Transferring the margins inferred on the Orlando route predicts gross
-pricing pressure of 35.19 percent for Spirit on the Las Vegas route,
-6.59 percentage points above the plaintiffs' 28.60 percent.
+Why would the proposed merger put more upward pressure on Spirit's
+fares than on JetBlue's? JetBlue carried more passengers on both
+Boston routes. If travelers switched in proportion to passenger shares,
+JetBlue would pick up about half the passengers Spirit lost after a
+fare increase. Only about a quarter would switch in the other direction.
+The merged airline would keep the profit on those sales. Each dollar
+of that profit also represents a larger fraction of Spirit's lower fare.
 }
 \details{
-The example uses the gross upward pricing pressure indices (GUPPIs) for
-Boston to Orlando to infer each airline's margin. It then applies those
-margins to Boston to Las Vegas and compares the predicted GUPPIs with
-the reported values. A GUPPI multiplies diversion to the merger partner
-by that partner's dollar margin and divides by the carrier's own baseline
-fare. Diversion is the share of lost passengers who choose the partner
-after a fare increase. A GUPPI measures gross
-pricing pressure before efficiencies or equilibrium repricing.
+On Boston to Orlando, the plaintiffs reported a gross upward pricing
+pressure index (GUPPI) of 26.3 percent for Spirit and 3.1 percent for
+JetBlue. On Boston to Las Vegas, they reported 28.6 percent for Spirit
+and 2.4 percent for JetBlue. The index measures the incentive to raise
+fares before cost savings or competitive responses. It does not predict
+how much fares would rise.
 
-The calculation assumes that all passengers who switch choose another
-carrier in proportion to passenger shares. The denominator includes
-passengers on other airlines. Quarterly fares for each airport pair
-approximate fares in the trial markets and may include connecting
-flights. The transfer holds each carrier's margin fixed as a fraction of
-fare, so its dollar margin changes with the route's fare.
-The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/jetblue.md}{independent check}
-varies the share period and the choice of dollar or proportional margins.
+Diversion is the fraction of passengers lost by one airline who switch
+to its merger partner. On Boston to Orlando, Spirit carried 15 percent
+of passengers and JetBlue carried 42 percent. Excluding Spirit leaves
+85 percent of passengers. JetBlue's share of that group was 42 divided
+by 85, or 49 percent. The same calculation in reverse gives 15 divided by
+58, or 26 percent. The example estimates diversion this way for each
+airline on each route.
+
+The GUPPI equals diversion times the partner's dollar margin per
+passenger, divided by the fare of the airline raising its price.
+Given these diversion estimates and fares, the reported indices imply
+a higher dollar margin for JetBlue on each route. The quarterly fares
+approximate the trial markets and may include connecting flights.
 
 A federal court blocked the acquisition on January 16, 2024. On March 4,
 2024, JetBlue announced that the airlines had called off the deal.
 \href{https://www.justice.gov/atr/case/us-and-plaintiff-states-v-jetblue-airways-corporation-and-spirit-airlines-inc}{DOJ case}.
 }
 \examples{
-# For each carrier, pressure equals diversion times the rival's
-# dollar margin divided by the carrier's own fare.
-pressure <- function(d, margins) {
-  diversion <- rev(d$shares) / (1 - d$shares)
-  diversion * rev(margins * d$fare) / d$fare
-}
-orlando <- subset(jetBlueSpirit, route == "BOS-MCO")
-vegas <- subset(jetBlueSpirit, route == "BOS-LAS")
-stopifnot(identical(orlando$carrier, vegas$carrier))
-# Each carrier's GUPPI identifies its rival's margin. Reverse the pair back to carrier order.
-margins <- rev(orlando$guppi / pressure(orlando, c(1, 1)))
-predicted <- pressure(vegas, margins)
-data.frame(carrier = vegas$carrier, orlandoMarginPct = round(100 * margins, 2),
-  predictedGuppiPct = round(100 * predicted, 2),
-  reportedGuppiPct = round(100 * vegas$guppi, 2),
-  gapPP = round(100 * (predicted - vegas$guppi), 2))
+d <- jetBlueSpirit
+# Within each route, the other row gives the merger partner's share.
+partnerShare <- ave(d$shares, d$route, FUN = rev)
+# All other airlines remain available when passengers switch.
+diversion <- partnerShare / (1 - d$shares)
+data.frame(route = d$route, carrier = d$carrier,
+  sharePct = 100 * d$shares, fareUSD = round(d$fare, 2),
+  diversionPct = round(100 * diversion, 1),
+  reportedGuppiPct = round(100 * d$guppi, 1))
 }
 \references{
 \insertAllCited{}
