@@ -30,7 +30,7 @@
 #' \sQuote{ownerPost} slots of \dQuote{Antitrust} and the \sQuote{slopes} slot in
 #' \dQuote{Bertrand}.
 #' @author Charles Taragin \email{ctaragin+antitrustr@gmail.com}
-#' @examples showClass("Antitrust") # get a detailed description of the class
+#' @examples intersect(c("pricePre", "pricePost", "output"), methods::slotNames("Antitrust"))
 #' @keywords classes
 #' @exportClass Antitrust
 NULL

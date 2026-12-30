@@ -97,9 +97,7 @@ Class \code{\linkS4class{Antitrust}}, by class \code{\linkS4class{Bertrand}}, di
 }
 
 \examples{
-showClass("Auction2ndCap") # get a detailed description of the class
-showClass("Auction2ndLogit") # get a detailed description of the class
-showClass("Auction2ndLogitALM") # get a detailed description of the class
+methods::extends("Auction2ndLogitALM")
 }
 \author{
 Charles Taragin \email{ctaragin+antitrustr@gmail.com}

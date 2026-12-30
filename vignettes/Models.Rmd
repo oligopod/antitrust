@@ -875,13 +875,13 @@ both the demand specification and the source of its coefficients. The
 level changes are in percentage points, so multiplying by 100 gives
 basis points. See `?pnb` for the data source.
 
-The proposed consolidation would have put both banks under PNB's charter.
-The Court blocked the deal. In the ownership-only simulation each bank
-still quotes its own deposit rate. What if the consolidated bank instead
-offers one rate? With `combine = TRUE`, the flat Logit replaces the two
-offers with one. It inherits the greater non-rate appeal to depositors and
-the higher marginal value of deposits to the bank. These are modeling
-assumptions about the new offer.
+#### What if the merged bank offers just one account?
+
+PNB and Girard can keep both accounts and set two rates. With
+`combine = TRUE`, they instead offer one account at PNB's existing
+quality. Quality here captures the features depositors value apart from
+interest, such as branch access. Both single-account scenarios below
+use the higher marginal value of deposits to the bank.
 
 ```{r pnb-one-rate}
 two_offers <- simulate(calibrated, merger)
@@ -894,16 +894,28 @@ round(c(separate_rates[parties], one_rate[replacement]), 3)
 harm_millions <- c(two_offers = CV(two_offers), one_offer = CV(one_bank)) / 100 / 1e6
 ```
 
-The single offer pays `r sprintf("%.3f%%", one_rate[replacement])`.
-That is above PNB's original rate and below Girard's. With both offers
-retained, common ownership lowers both rates. Relative to the same pre-merger market,
-depositors would need $`r sprintf("%.2f", harm_millions["two_offers"])` million per year in
-compensation with both offers and $`r sprintf("%.2f", harm_millions["one_offer"])` million
-with one. The single offer pays more than either common-ownership rate, but
-depositors lose one of their two differentiated choices.
+The single account pays `r sprintf("%.3f%%", one_rate[replacement])`,
+more than either account under common ownership. Even so, losing a choice
+raises annual depositor losses from $`r sprintf("%.2f", harm_millions["two_offers"])`
+million to $`r sprintf("%.2f", harm_millions["one_offer"])` million.
 
-Would the welfare comparison change if depositors saw the three largest
-banks as closer substitutes? The Supreme Court compared the two largest
+A third scenario raises quality enough that one account attracts as
+much in deposits as both accounts together at any given common rate,
+holding competitors' rates fixed. The model then solves for new rates.
+
+```{r pnb-improved-quality}
+quality <- log(sum(exp(coef(calibrated)$meanval[parties])))
+improved <- simulate(calibrated, counterfactual(
+  ownership = pnb$ownerPost, combine = list(meanval = quality)))
+```
+
+Annual losses fall to $`r sprintf("%.2f", CV(improved) / 1e8)` million.
+The [PNB example](https://oligopod.github.io/antitrust/reference/pnb.html)
+reports rates and losses for all three scenarios.
+
+#### Does stronger substitution among large banks change the result?
+
+The Supreme Court compared the two largest
 banks before the proposed merger with the two largest afterward. Three
 institutions appear in that comparison: First Pennsylvania, PNB, and Girard
 ([United States v. Philadelphia National Bank, 1963, pp. 364–365](https://supreme.justia.com/cases/federal/us/374/321/)).
@@ -922,7 +934,7 @@ nested_two <- simulate(nested, merger)
 nested_one <- simulate(nested, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
 nested_harm <- c(CV(nested_two), CV(nested_one)) / 100 / 1e6
 knitr::kable(data.frame(
-  "Merger scenario" = c("Retain both offers", "Combine into one"),
+  "Merger scenario" = c("Two accounts", "One account at PNB quality"),
   "Flat Logit" = unname(harm_millions), "Three-bank nest" = nested_harm,
   check.names = FALSE), digits = 2,
   caption = "Annual depositor harm relative to the pre-merger market (millions of 1960 dollars).")
@@ -931,7 +943,7 @@ knitr::kable(data.frame(
 The fitted dissimilarity for the three largest banks is
 `r format(coef(nested)$sigma[["Three largest"]])`, the flat-Logit
 boundary. The markdowns favor no additional substitution within that group,
-so the two fits give the same welfare prediction for each merger scenario.
+so the two fits give the same welfare prediction for both scenarios in the table.
 
 ### Procurement auctions and bargaining
 

@@ -390,8 +390,13 @@ dissimilarities are one.
 \examples{
 result <- with(beer, logit(prices, shares, margins, ownerPre = ownerPre,
   ownerPost = ownerPost, labels = product))
-calcPriceDelta(result)
-diversion(result, revenue = FALSE)
+data.frame(brand = beer$product,
+           priceChangePct = round(100 * calcPriceDelta(result), 2),
+           row.names = NULL)
+# Of every 100 units lost by one merging brand, how many go to the other?
+d <- diversion(result, revenue = FALSE)
+round(100 * c(budToOldStyle = d["BUD", "OLD STYLE"],
+              oldStyleToBud = d["OLD STYLE", "BUD"]), 2)
 
 }
 \references{

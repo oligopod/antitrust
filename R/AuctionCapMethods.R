@@ -15,7 +15,7 @@
 #' @param ... Additional arguments to pass to \code{calcSellerCostParms}
 #'
 #' @author Charles Taragin \email{ctaragin+antitrustr@gmail.com}
-#' @examples showMethods(classes="Auction2ndCap") # show all methods defined for the class
+#' @examples methods::showMethods("calcExpectedPrice", classes = "Auction2ndCap")
 #'
 #' @description In a procurement auction, the buyer pays the winning supplier
 #'   when a bid meets the reserve and otherwise supplies the good itself.

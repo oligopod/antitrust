@@ -73,7 +73,7 @@ In a procurement auction, the buyer pays the winning supplier
   expected cost.
 }
 \examples{
-showMethods(classes="Auction2ndCap") # show all methods defined for the class
+methods::showMethods("calcExpectedPrice", classes = "Auction2ndCap")
 
 }
 \author{

@@ -48,8 +48,7 @@
 #'Class \code{\linkS4class{Antitrust}}, by class \code{\linkS4class{Bertrand}}, distance 3.
 #'@author Charles Taragin \email{ctaragin+antitrustr@gmail.com}
 #'@examples
-#'showClass("Cournot")           # get a detailed description of the class
-#'showClass("Stackelberg")           # get a detailed description of the class
+#' methods::extends("Stackelberg")
 #'@keywords classes
 #'@include AuctionClasses.R
 NULL

@@ -63,7 +63,18 @@ fit <- specify("logit", "bertrand", prices = c(2, 2.2), ownerPre = c("A", "B"),
   parameters = list(alpha = -1, meanval = c(2.3, 2.4)))
 deal <- counterfactual(ownership = c(Prod2 = "A"), label = "Merger")
 path <- simulate(fit, add_step(deal, costs = c(Prod2 = -.10), label = "Savings"))
-compare(path)
-compare(deal = result_at(path, 1), savings = final_result(path), reference = "initial")
-compare(deal = result_at(path, 1), savings = final_result(path), market = FALSE)
+
+# How much do prices change in total and at each step?
+total <- compare(path, outcomes = "price", reference = "initial")
+stepwise <- compare(path, outcomes = "price", reference = "previous")
+data.frame(step = total$step_label, sinceStartPct = round(total$pct, 2),
+           sincePreviousPct = round(stepwise$pct, 2))
+
+# The savings step lowers prices relative to the merger alone, yet prices
+# are still higher than in the original market.
+# With separate results the default comparison gives final prices.
+prices <- compare(deal = result_at(path, 1), savings = final_result(path),
+                  market = FALSE, outcomes = "price")
+data.frame(scenario = prices$object, product = prices$entity_id,
+           finalPrice = round(prices$post, 2))
 }

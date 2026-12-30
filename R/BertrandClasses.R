@@ -72,12 +72,7 @@
 
 #' @author Charles Taragin \email{ctaragin+antitrustr@gmail.com}
 #' @examples
-#' showClass("Bertrand") # get a detailed description of the class
-#' showClass("Linear") # get a detailed description of the class
-#' showClass("LogLin") # get a detailed description of the class
-#' showClass("AIDS") # get a detailed description of the class
-#' showClass("PCAIDS") # get a detailed description of the class
-#' showClass("PCAIDSNests") # get a detailed description of the class
+#' methods::extends("PCAIDSNests")
 #' @keywords classes
 #'
 #' @include AntitrustClasses.R

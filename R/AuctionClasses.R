@@ -64,9 +64,7 @@
 
 #' @author Charles Taragin \email{ctaragin+antitrustr@gmail.com}
 #' @examples
-#' showClass("Auction2ndCap") # get a detailed description of the class
-#' showClass("Auction2ndLogit") # get a detailed description of the class
-#' showClass("Auction2ndLogitALM") # get a detailed description of the class
+#' methods::extends("Auction2ndLogitALM")
 #' @keywords classes
 #' @include BertrandRUMClasses.R
 NULL

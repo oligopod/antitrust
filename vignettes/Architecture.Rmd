@@ -210,7 +210,7 @@ and reserve `fit` for the originating fit. For example, `trade`'s tariff fit
 keeps policy state in its solved results and returns the updated results
 from `simulate_steps()`.
 
-The README links to `trade` for tariffs and quotas, `vertical` for
+The [package guide](https://oligopod.github.io/ioverse/) links to `trade` for tariffs and quotas, `vertical` for
 supply-chain bargaining and `coordination` for price leadership, repeated
 games and strategic roles.
 

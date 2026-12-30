@@ -23,31 +23,26 @@ For the published study see \insertCite{weinberg2013;textual}{antitrust}.
 pancakeSyrup
 }
 \description{
-In 1997, Aurora Foods, which owned Mrs. Butterworth, bought Log Cabin
-from Kraft. The deal combined two of the three leading US pancake syrup
-brands. With Log Cabin's elasticity, the model predicts price increases
-of 11.7 log points for Log Cabin and 12.6 for Mrs. Butterworth relative
-to store brands. The paper's respective estimates are 1.4 and -2.1.
-The other options in the data are Aunt Jemima, Hungry Jack and store
-brands.
+Did the model even get the direction of the price change right?
+In 1997 Aurora Foods, which owned Mrs. Butterworth, bought Log Cabin.
+The model predicts that Mrs. Butterworth's price would rise by 10 to
+13 percent relative to store brands. The study estimates a 2 percent
+decline. For Log Cabin the model predicts a 10 to 12 percent increase
+against the study's 1.4 percent.
 }
 \details{
-Table 1 labels the shares as volume shares, while the text describes
-them as revenue shares. The example follows the table and multiplies
-each share by its price before normalizing. To follow the text instead,
-use the reported shares directly as expenditure shares.
+Both simulations assume Bertrand price competition. The proportionally
+calibrated Almost Ideal Demand System (PCAIDS) uses one brand's own-price
+elasticity to infer demand responses across all brands. Using the estimate
+for Mrs. Butterworth instead of Log Cabin reduces both predicted increases.
+Neither fit accounts for the decline. The comparison cannot distinguish
+errors in predicted substitution from changes in costs.
 
-The example fits a proportionally calibrated Almost Ideal Demand
-System (PCAIDS) using one brand's estimated own-price elasticity at a
-time. Both fits assume a market elasticity of -1 and treat store brands
-as one competitor. The first column gives the paper's retrospective
-difference-in-differences estimates. The other two give the example's
-predictions. All three measure log price changes relative to store
-brands, multiplied by 100.
-
-Using Mrs. Butterworth's elasticity reduces both predictions but leaves
-a large gap. Uncertainty about substitution and possible cost changes
-both matter when interpreting that gap.
+Both fits assume a market elasticity of -1 and treat store brands as one
+competitor. Table 1 labels the shares as volume shares, so the example
+weights them by price to get expenditure shares. The example converts the
+study's log price effects to percentages. Each column compares the change
+in a brand's price with the change for store brands.
 
 The label \code{MrsButterworth} groups both brands under Aurora
 Foods after the acquisition.
@@ -65,13 +60,13 @@ relativeChange <- function(brand) {
     shares = w / sum(w), ownerPre = ownerPre, labels = product,
     knownElast = ownElasticity[i], knownElastIndex = i, mktElast = -1))
   result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-  change <- log1p(calcPriceDelta(result))
-  100 * (change - change[d$product == "Private"])
+  ratio <- 1 + calcPriceDelta(result)
+  100 * (ratio / ratio[d$product == "Private"] - 1)
 }
-logPoints <- cbind(retrospective = 100 * d$effect,
-  logCabinElasticity = relativeChange("LogCabin"),
-  mrsButterworthElasticity = relativeChange("MrsButterworth"))
-round(logPoints, 2)
+data.frame(brand = d$product, studyPct = round(100 * expm1(d$effect), 2),
+  usingLogCabinPct = round(relativeChange("LogCabin"), 2),
+  usingMrsButterworthPct = round(relativeChange("MrsButterworth"), 2),
+  row.names = NULL)
 }
 \references{
 \insertAllCited{}

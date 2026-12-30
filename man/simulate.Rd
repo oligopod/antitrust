@@ -36,8 +36,8 @@ simulate(object, ...)
 or \code{\link{specify}}, or a \code{CounterfactualPath} to resume from.}
 
 \item{...}{Named arguments accepted by the selected solver for a one-step
-simulation. Set \code{control.equ} at calibration for models that support it.
-Multi-step simulations and path continuations do not accept additional
+simulation. Set \code{control.equ} at calibration for models that support
+it. Multi-step simulations and path continuations do not accept additional
 arguments through \code{...}.
 For Stackelberg fits, \code{isLeaderPost}, \code{productsPost},
 \code{mcfunPost}, \code{vcfunPost}, and \code{dmcfunPost} may be supplied as counterfactual
@@ -115,6 +115,14 @@ The availability of scenario fields and solver options depends
   its constructor or adapter and the corresponding family help.
 }
 \examples{
+# A buys B. Compare each product with its premerger price.
+fit <- calibrate("logit", "bertrand", prices = c(2, 2.2, 2.5),
+  shares = c(.35, .25, .20), margins = c(.40, .35, .30),
+  ownerPre = c("A", "B", "C"), labels = c("A", "B", "C"), insideSize = 100)
+merged <- simulate(fit, counterfactual(ownership = c(B = "A")))
+# A and B raise prices more than C because the merged firm recaptures sales.
+round(setNames(100 * calcPriceDelta(merged), c("A", "B", "C")), 1)
+
 # Buyers in an input market post rates. Allow the new rates to cross zero.
 rates <- c(.2, .1, .3)
 shares <- c(.405, .315, .18)
@@ -124,12 +132,11 @@ fit <- specify("logit", "bertrand", prices = rates,
   parameters = list(alpha = alpha, meanval = log(shares / .1) -
                       alpha * (rates - 1)), baseline = "observed")
 result <- simulate(fit, counterfactual(ownership = c("A", "A", "C")))
-data.frame(before = calcPrices(fit), after = calcPrices(result, pre = FALSE),
-           change = calcPriceDelta(result, levels = TRUE))
+round(data.frame(before = calcPrices(fit), after = calcPrices(result, pre = FALSE),
+           change = calcPriceDelta(result, levels = TRUE)), 3)
 }
 \seealso{
 See \dQuote{Simultaneous and staged counterfactuals} in \code{vignette("Workflow", package = "antitrust")}.
-
 \code{\link{calibrate}}, \code{\link{specify}},
   \code{\link{counterfactual}}, \code{\link{add_step}},
   \code{\link{calcPriceDelta}}, \code{\link{supportedModels}}

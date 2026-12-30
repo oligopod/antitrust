@@ -86,8 +86,7 @@ Class \code{\linkS4class{Antitrust}}, by class \code{\linkS4class{Bertrand}}, di
 }
 
 \examples{
-showClass("Cournot")           # get a detailed description of the class
-showClass("Stackelberg")           # get a detailed description of the class
+methods::extends("Stackelberg")
 }
 \author{
 Charles Taragin \email{ctaragin+antitrustr@gmail.com}

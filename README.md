@@ -1,17 +1,12 @@
 # antitrust
 
-Would a new product offset the price increase from a horizontal merger?
-How much would marginal costs have to fall to leave buyers as well off?
+Would a merger raise prices? How much would production costs have to fall to protect consumers? Could a new competitor do more?
 
-`antitrust` lets you compare counterfactuals against the same baseline market.
-Change ownership or marginal costs, add or remove products, or reposition a
-product by changing its attractiveness to buyers. Compare the results when
-firms set prices, choose quantities, or bid for contracts. The available
-changes depend on the model.
+`antitrust` is an R package for comparing mergers, entry, exit, changes in product quality and cost savings. Fit a market once and compare each proposal with the same starting point. Models let firms set prices, choose quantities, bargain or bid for contracts.
 
 ## Installation
 
-In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).
+Run this in a fresh R session.
 
 ```r
 install.packages("antitrust", repos = c(
@@ -20,179 +15,50 @@ install.packages("antitrust", repos = c(
 ))
 ```
 
-For the CRAN release, use `install.packages("antitrust")`.
+[Install the ioverse packages together](https://oligopod.github.io/ioverse/#install-from-r-universe)
 
-Start with the [workflow guide](https://oligopod.github.io/antitrust/articles/Workflow.html)
-or browse the [package reference](https://oligopod.github.io/antitrust/reference/index.html).
-To read the guides for your installed version, run `vignette(package = "antitrust")`.
+## Would a 10% cost saving offset a merger?
 
-The fitted examples below require version 1.0 or later. For
-`checkEquilibrium()`, use version 1.0.1 or later. If your CRAN version
-predates the feature you need, you can use the
-[direct constructor](#direct-constructor) or install the development
-version in a fresh session.
+A buys B. Each of the three firms sells one product. If A raises its price, some customers switch to B. After the merger, A earns a profit on those sales.
 
-```r
-install.packages("remotes")
-remotes::install_github("oligopod/antitrust")
-```
-
-The [documentation site](https://oligopod.github.io/antitrust/) follows
-the development branch. To build those guides locally, install Pandoc
-(included with RStudio) and run
-
-```r
-install.packages(c("knitr", "bookdown", "rmarkdown"))
-remotes::install_github("oligopod/antitrust", build_vignettes = TRUE, force = TRUE)
-```
-
-If you are installing several companion packages together, the
-[shared installer](https://github.com/oligopod/ioverse)
-also supports installing a compatible set.
-
-## Simulate a merger
-
-Suppose A buys B in a market with three single-product firms. The firms
-sell to 80% of potential buyers and the rest choose the outside option.
-Under Logit demand, some customers who leave A when its price rises switch
-to B. Once A owns both products it earns a margin on those sales. The
-following comparison lets all firms set prices again under Bertrand
-competition.
+Suppose buyers choose among the products using Logit demand, and firms compete by setting prices. The three products reach 80% of potential buyers. The other 20% buy none of them. Fit demand and costs using prices, shares and margins, then simulate the deal with and without a 10% cut in B’s marginal cost.
 
 ```r
 fit <- antitrust::calibrate(
   "logit", "bertrand",
   prices = c(2, 2.2, 2.5), shares = c(.35, .25, .20),
   margins = c(.40, .35, .30), ownerPre = c("A", "B", "C"),
-  insideSize = 100
+  labels = c("A", "B", "C"), insideSize = 100
 )
-merger <- antitrust::counterfactual(ownership = c("A", "A", "C"))
-result <- antitrust::simulate(fit, merger)
-100 * antitrust::calcPriceDelta(result)
-```
-
-Prices rise by about 11% for A, 16% for B and 2% for the independent
-rival. To see whether these increases persist if B becomes cheaper to
-supply, repeat the ownership change from `fit` with
-`costs = c(0, -.10, 0)` in the counterfactual. This represents a 10%
-reduction in B's marginal cost.
-
-### Compare scenarios
-
-For several named results, `compare()` shows final price **levels** by default.
-Request `reference = "initial"` for percentage changes from each baseline.
-For a path, `reference = "previous"` isolates each step. A Paasche comparison
-can be missing after entry because the new product has no earlier price.
-
-```r
+owners <- c("A", "A", "C")
+merger <- antitrust::simulate(fit, antitrust::counterfactual(ownership = owners))
 savings <- antitrust::simulate(fit, antitrust::counterfactual(
-  ownership = c("A", "A", "C"), costs = c(0, -.10, 0)))
-antitrust::compare(merger = result, efficiencies = savings,
-                   reference = "initial", outcomes = "price")
-```
-
-### Direct constructor
-
-The direct constructor also works with version 0.99.33. It fits the same
-market and solves the merger in one call.
-
-```r
-result <- antitrust::logit(
-  prices = c(2, 2.2, 2.5), shares = c(.35, .25, .20),
-  margins = c(.40, .35, .30), ownerPre = c("A", "B", "C"),
-  ownerPost = c("A", "A", "C"), insideSize = 100
+  ownership = owners, costs = c(B = -.10)
+))
+data.frame(
+  product = c("A", "B", "C"),
+  mergerPct = round(100 * antitrust::calcPriceDelta(merger), 1),
+  withSavingsPct = round(100 * antitrust::calcPriceDelta(savings), 1)
 )
-100 * antitrust::calcPriceDelta(result)
 ```
 
-## Explore the example markets
+B’s predicted price increase falls from **15.6% to 10.2%**, while A’s rises from **11.4% to 12.8%**. The merged firm now earns more on sales that switch to B. A cost saving on one product can strengthen the incentive to raise another product’s price.
 
-These examples require antitrust version 1.0 or later. Run
-`library(antitrust)` before trying them.
-Each help page documents the inputs and the proposed transaction.
+[Follow the full example through entry and consumer welfare](https://oligopod.github.io/antitrust/articles/Workflow.html) · [Compare scenarios](https://oligopod.github.io/antitrust/reference/compare.html)
 
-| Example | Question |
-| --- | --- |
-| `example(beer)` | Why does Bud's price rise more than Old Style's when their owners merge? |
-| `example(procurement)` | What can one supplier's known cost tell us about the other bidders? |
-| `example(pnb)` | How do calibrated input markdowns inform the deposit-rate effects of PNB acquiring Girard? |
+## Explore real cases
 
-Two further examples require antitrust 1.0.1.9012 or later.
-`example(inBev)` compares a Logit simulation with published beer price
-predictions using model-implied price indices. `example(archCoal)` shows
-how two demand elasticities affect a Cournot merger with a mine divestiture.
+- [Pennzoil and Quaker State](https://oligopod.github.io/antitrust/reference/motorOil.html). How well do two estimates of price sensitivity predict what happened to motor oil prices relative to store brands?
+- [Philadelphia National Bank and Girard](https://oligopod.github.io/antitrust/reference/pnb.html). Estimated annual depositor losses are **$2.8 million** if both accounts remain, **$11.9 million** if one account matches PNB’s quality and **$2.4 million** if one higher-quality account draws as much in deposits as both together at a common rate.
 
-## Choose a model and inspect results
+[Browse all case studies](https://oligopod.github.io/ioverse/case-studies.html)
 
-```r
-antitrust::supportedModels()[c("demand", "conduct", "variant",
-                              "calibrate", "specify", "simulate")]
-```
+## Check a result
 
-The registry lists complete models. Demand includes Logit, CES, their
-nested versions, BLP, Linear, LogLin, and AIDS/PCAIDS. The conduct column
-distinguishes Bertrand, Cournot, Stackelberg, monopolistic competition,
-auctions, and bargaining where implemented.
+Use `antitrust::supportedModels()` to see which combinations of demand and conduct the package supports. Compare fitted margins with your observations using `antitrust::calcDiagnostics(fit)`. Run `antitrust::checkEquilibrium(savings, level = "full")` to test the pricing equations and local profit incentives. These checks cannot establish that the assumptions describe your market.
 
-| Task | Public interface |
-| --- | --- |
-| Recover demand and costs from observations | `calibrate()` |
-| Supply identified structural parameters | `specify()` |
-| Refit after changing an observed input | `update()` |
-| Carry portable primitives to a registered target model | `respecify()` and `model_transition()` |
-| Check stored equilibria, including optional portfolio gradients and curvature | `checkEquilibrium(result, level = "full")` |
-| Check fitted moments and inspect counterfactual results | `calcDiagnostics()`, `calcShares()`, `elast()`, `diversion()`, `CV()`, `summary()` |
-| Construct and realize a synthetic market | `synthetic_market()`, `fake_market()`, `realize_market()` |
-| Repeat an experiment across markets | `simulate_markets()` |
+[Economic models](https://oligopod.github.io/antitrust/articles/Models.html) · [Monte Carlo experiments](https://oligopod.github.io/antitrust/articles/MonteCarlo.html) · [Proofs and checks](https://oligopod.github.io/ioverse/lean/Evidence.html)
 
-Use `supportedModels()` to check which changes a model accepts and what
-`validation` and `full_check` cover. For a sequence, run
-`checkEquilibrium(path)` to inspect the baseline and every step.
+## Further reading
 
-For homogeneous Cournot and Stackelberg, `quantity_kkt` checks physical
-marginal costs, including at zero output and binding capacity. Stackelberg
-leaders anticipate how followers jointly adjust their output. See
-`?cournot` for a three-plant merger example.
-
-## Documentation and migration
-
-- [Workflow](https://oligopod.github.io/antitrust/articles/Workflow.html) follows one market from observed margins to
-  prices, diversion, welfare, HMT and efficiency sensitivity. Its migration
-  section maps older constructors, `sim()`, and relocated functions.
-- [Economic models](https://oligopod.github.io/antitrust/articles/Models.html) explains demand and conduct,
-  identification, BLP integration, and model-specific welfare and screening.
-- [Monte Carlo experiments](https://oligopod.github.io/antitrust/articles/MonteCarlo.html)
-  examines how market structure, cost savings and product quality affect
-  consumer welfare across simulated mergers.
-- [Architecture](https://oligopod.github.io/antitrust/articles/Architecture.html) describes fitted objects,
-  sequential paths, result dispatch, and the extension interface.
-
-Use `help("antitrust", package = "antitrust")` for the package overview and
-`browseVignettes("antitrust")` after installing the vignettes.
-
-## Companion packages
-
-| Package | Scope |
-| --- | --- |
-| [coordination](https://github.com/oligopod/coordination) | Price leadership, role games and repeated-game incentives, including grim trigger |
-| [vertical](https://github.com/oligopod/vertical) | Linked-market and vertical bargaining |
-| [trade](https://github.com/oligopod/trade) | Tariffs and quotas applied to fitted market models |
-| [financial](https://github.com/oligopod/financial) | Financial structure, limited liability and liquidity |
-| [antitrustBayes](https://github.com/oligopod/antitrustBayes) | Posterior simulation and inference |
-| [competitiontoolbox](https://github.com/oligopod/competitiontoolbox) | Shiny interface and exportable R scripts |
-
-`competitiontoolbox::ct_shiny()` replaces the deprecated
-`antitrust::antitrust_shiny()`. `vertical::vertical.barg()` replaces the
-defunct `antitrust::vertical.barg()` wrapper. Use
-`coordination::calcProducerSurplusGrimTrigger()` for grim-trigger analysis.
-
-## Bug reports and fixes
-
-Include a runnable R example, the result you expected, and your package and R
-versions. [GitHub Issues](https://github.com/oligopod/antitrust/issues)
-
-Link a fix to its issue with `Fixes #123` in the pull request description.
-GitHub closes the issue when the pull request merges into `master`.
-
-Contributor tests and extended numerical tiers are described in the
-[test audit](https://github.com/oligopod/antitrust/blob/master/tests/testthat/TESTING.md).
+[Function reference](https://oligopod.github.io/antitrust/reference/index.html) · [Architecture](https://oligopod.github.io/antitrust/articles/Architecture.html) · [Migration guide](https://oligopod.github.io/antitrust/articles/Workflow.html#migrate-existing-scripts) · [Interactive app](https://oligopod.github.io/competitiontoolbox/articles/gui-to-r-merger.html) · [Report a problem](https://github.com/oligopod/antitrust/issues)

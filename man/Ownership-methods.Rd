@@ -39,7 +39,7 @@ or its outcome (FALSE).}
 vector whose values identify an owner.
 }
 \examples{
-showMethods(classes="Antitrust") # show all methods defined for the class
+methods::showMethods("ownerToMatrix", classes = "Antitrust")
 
 }
 \author{

@@ -3,7 +3,7 @@
 #' @docType methods
 #' @aliases ownerToMatrix ownerToVec
 #' @author Charles Taragin \email{ctaragin+antitrustr@gmail.com}
-#' @examples showMethods(classes="Antitrust") # show all methods defined for the class
+#' @examples methods::showMethods("ownerToMatrix", classes = "Antitrust")
 #'
 #' @param object An instance of the Antitrust class.
 #' @param pre Use the state immediately before the selected step (TRUE, the default)

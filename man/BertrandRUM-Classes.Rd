@@ -150,14 +150,7 @@ Class \code{\linkS4class{Antitrust}}, by class \code{\linkS4class{Bertrand}}, di
 }
 
 \examples{
-showClass("Logit") # get a detailed description of the class
-showClass("LogitCap") # get a detailed description of the class
-showClass("LogitNests") # get a detailed description of the class
-showClass("LogitNestsALM") # get a detailed description of the class
-showClass("LogitALM") # get a detailed description of the class
-showClass("CES") # get a detailed description of the class
-showClass("CESALM") # get a detailed description of the class
-showClass("CESNests") # get a detailed description of the class
+methods::extends("LogitNestsALM")
 }
 \author{
 Charles Taragin \email{ctaragin+antitrustr@gmail.com}
