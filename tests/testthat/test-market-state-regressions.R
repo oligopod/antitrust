@@ -24,7 +24,7 @@ test_that("a merger and no further shock preserve AIDS and PCAIDS prices and sha
     eta <- diag(B)/w - 1
     models <- list(
         calibrate("aids", "bertrand", prices = p, shares = w, margins = -1/eta,
-            diversions = -t(B)/diag(B), ownerPre = LETTERS[1:3], priceStart = numeric(3)),
+            diversions = -t(B)/diag(B), mktElast = -1, ownerPre = LETTERS[1:3], priceStart = numeric(3)),
         calibrate("pcaids", "bertrand", prices = p, shares = w, knownElast = eta[1],
             mktElast = -1, ownerPre = LETTERS[1:3], priceStart = numeric(3)))
     for (fit in models) {

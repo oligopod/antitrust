@@ -289,14 +289,14 @@ setMethod(
         n <- length(object@shares)
         if (pre) {
             owner <- object@ownerPre
-            subset <- rep(TRUE, n)
+            subset <- .cv_pre_subset(object, NULL)
             prices <- object@pricePre
         } else {
             owner <- object@ownerPost
             subset <- object@subset
             prices <- object@pricePost
         }
-        owner <- owner[subset, subset]
+        owner <- owner[subset, subset, drop = FALSE]
         .require_uniform_auction_retention(object, pre, subset)
         shares_draw <- calcShares(object, pre = pre,
                                   revenue = FALSE, aggregate = FALSE)
@@ -342,7 +342,7 @@ setMethod(
             owner <- object@ownerPost
             barg <- object@bargpowerPost
         }
-        active <- if (pre) rep(TRUE, length(object@shares)) else object@subset
+        active <- if (pre) .cv_pre_subset(object, NULL) else object@subset
         prices <- prices[active]
         owner <- owner[active, active, drop = FALSE]
         retention <- getRetention(object, pre)[active]
@@ -448,39 +448,66 @@ setMethod(
 )
 
 
+# The winning score is tied to net cost, not the payment conditional
+# on winning. Keep the monetary origin across changes of ownership.
+.blp_auction_price <- function(object, pre) {
+    base <- attr(object, "antitrust_blp_auction_price", exact = TRUE)
+    if (is.null(base)) base <- object@pricePre - object@priceOutside
+    if (pre) return(base)
+    state <- .cost_state(object)
+    increment <- if (is.null(state$base)) .auction_effective_cost_delta(object) else
+        .persistent_mc(object, FALSE) - .persistent_mc(object, TRUE)
+    base + increment
+}
+
+.blp_auction_scores <- function(object, pre, active) {
+    alpha <- as.numeric(object@slopes$alphas)
+    meanval <- as.numeric(.state_meanval(object, pre))
+    if (!length(alpha) || length(meanval) != length(active) ||
+        any(!is.finite(alpha)) || any(!is.finite(meanval))) {
+        stop("BLP auction demand requires finite mean utilities and price coefficients.")
+    }
+    scores <- meanval + tcrossprod(.blp_auction_price(object, pre), alpha)
+    scores[!active, ] <- -Inf
+    scores
+}
+
+#' @rdname CV-Methods
+#' @export
+setMethod("CV", "Auction2ndBLP", function(object, subsetPre = NULL) {
+    before <- .cv_pre_subset(object, subsetPre)
+    attr(object, "antitrust_subset_pre") <- before
+    alpha <- object@slopes$alphas
+    if (any(alpha == 0)) stop("Auction welfare requires nonzero draw slopes.")
+    weights <- .blp_draw_weights(object, length(alpha))
+    inclusive <- function(pre, active) {
+        values <- .blp_auction_scores(object, pre, active)
+        if (is.na(object@normIndex)) values <- rbind(values, 0)
+        peak <- apply(values, 2L, max)
+        peak + log(colSums(exp(sweep(values, 2L, peak, "-"))))
+    }
+    change <- inclusive(FALSE, object@subset) - inclusive(TRUE, before)
+    rent <- function(pre) sum(calcMargins(object, pre, exAnte = TRUE), na.rm = TRUE)
+    loss <- (if (object@output) 1 else -1) * sum(weights * change / alpha) +
+        rent(FALSE) - rent(TRUE)
+    if (!is.na(object@mktSize)) loss <- loss * object@mktSize
+    unname(loss)
+})
+
+#' @rdname CV-Methods
+#' @export
+setMethod("CV", "BargainingBLP", function(object, subsetPre = NULL) {
+    attr(object, "antitrust_subset_pre") <- .cv_pre_subset(object, subsetPre)
+    methods::selectMethod("CV", "LogitBLP")(object)
+})
+
 setMethod(
     f = "calcShares", signature = "Auction2ndBLP",
     definition = function(object, pre = TRUE, revenue = FALSE, aggregate = TRUE) {
-        nprods <- length(object@shares)
-        active <- if (pre) rep(TRUE, nprods) else object@subset
+        active <- if (pre) .cv_pre_subset(object, NULL) else object@subset
         .require_uniform_auction_retention(object, pre, active)
-        alpha <- as.numeric(object@slopes$alphas)
-        meanval <- as.numeric(.state_meanval(object, pre))
-        if (length(alpha) < 1L || length(meanval) != nprods ||
-            any(!is.finite(alpha)) || any(!is.finite(meanval))) {
-            stop("BLP auction demand requires finite mean utilities and price coefficients.")
-        }
-        draw_weights <- .blp_draw_weights(object, length(alpha))
-
-        ## BLP meanval is the utility index at zero price.  A second-score
-        ## allocation depends on values net of marginal cost, rather than on
-        ## the posted price.  Recover the auction value at the observed
-        ## pre-merger prices, then apply only cost shocks in the counterfactual.
-        baseline <- meanval + tcrossprod(
-            object@pricePre - object@priceOutside, alpha
-        )
-        if (!pre) {
-            effective_delta <- .auction_effective_cost_delta(object)
-            mc_delta_out <- if (is.na(object@normIndex)) {
-                object@priceOutside
-            } else {
-                effective_delta[object@normIndex]
-            }
-            baseline <- baseline + tcrossprod(
-                effective_delta - mc_delta_out, alpha
-            )
-        }
-        baseline[!active, ] <- -Inf
+        baseline <- .blp_auction_scores(object, pre, active)
+        draw_weights <- .blp_draw_weights(object, ncol(baseline))
 
         ## Stable softmax over the auction allocation values.  The outside
         ## option remains available whenever the BLP object has an outside

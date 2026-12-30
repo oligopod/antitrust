@@ -40,6 +40,9 @@
     cap <- if (pre) x@capacitiesPre else x@capacitiesPost
     price <- if (pre) x@pricePre else x@pricePost
     costs <- if (pre) x@mcfunPre else x@mcfunPost
+    # Check the requested exit mask independently of solver availability.
+    if (!pre && length(x@subset) == ncol(q) && any(active[, !x@subset, drop = FALSE]))
+        return(.eq_row("product_exit", Inf, tol))
     q[!active & is.na(q)] <- 0
     if (!any(active) || any(!is.finite(c(q, price))) || any(q[!active] != 0))
         return(.eq_row("quantity_feasibility", Inf, tol))

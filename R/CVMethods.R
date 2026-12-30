@@ -25,7 +25,10 @@
 #'
 #' @details Logit and nested Logit use changes in the inclusive value.
 #'   BLP integrates each draw's money-metric change over the available
-#'   products. A fit with \code{s0 = 0} has no outside alternative.
+#'   products. In BLP bargaining the index uses posted prices. In a BLP
+#'   auction it uses scores net of cost and includes the change in
+#'   expected winner rents. Conditional payments do not enter the scores.
+#'   A fit with \code{s0 = 0} has no outside alternative.
 #'   Positive CV represents a consumer loss in an ordinary output price
 #'   game. The second-score Logit auction also
 #'   accounts for changes in expected payments through supplier margins.

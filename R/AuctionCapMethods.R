@@ -46,10 +46,14 @@ NULL
 # post-merger outcome; surviving bidders keep their own row and label.
 .auction_capacities <- function(object, pre) {
   capacity <- object@capacities
+  reporting <- attr(object, "antitrust_bidder_rows", exact = TRUE)
+  if (pre && !is.null(reporting)) {
+    capacity <- attr(object, "antitrust_capacity_pre", exact = TRUE)
+  }
   if (!pre) {
     .check_owner_ids(object@ownerPre)
     .check_owner_ids(object@ownerPost)
-    pre <- as.character(object@ownerPre)
+    pre <- if (is.null(reporting)) as.character(object@ownerPre) else reporting
     post <- as.character(object@ownerPost)
     if (anyDuplicated(pre) ||
         !all(unique(post) %in% pre[pre == post]))
@@ -319,10 +323,8 @@ setMethod(
   definition=function(object,pre=TRUE){
 
 
-    if(pre){capacities <- object@capacities}
-    else{capacities <- object@capacities*(1+object@mcDelta)}
-
-    num    <- calcMC(object,t=sum(capacities),pre=pre,exAnte=TRUE)
+    capacities <- .auction_capacities(object, pre)
+    num <- calcMC(object, t = sum(capacities, na.rm = TRUE), pre = pre, exAnte = TRUE)
 
 
     retval <- num/cdfG(object, pre=pre)

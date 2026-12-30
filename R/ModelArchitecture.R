@@ -949,7 +949,11 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         }
         return(costs)
     }
-    .resolve_named_shock(costs, model@labels, model@subset, "costs", default = 0)
+    if (methods::is(model, "Cournot"))
+        return(.resolve_named_shock(costs, model@labels[[1L]], rowSums(model@productsPre) > 0,
+                                    "costs", default = 0))
+    active <- if (methods::is(model, "Auction2ndCap")) rep(TRUE, expected) else model@subset
+    .resolve_named_shock(costs, model@labels, active, "costs", default = 0)
 }
 
 .resolve_step_ownership <- function(model, ownership) {
@@ -1094,9 +1098,8 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     }
     if (length(current_subset) != nprods) current_subset <- rep(TRUE, nprods)
     if (!is.null(exit)) {
-        subset <- current_subset & .counterfactual_subset(
-            exit, nprods, model@labels
-        )
+        labels <- if (methods::is(model, "Cournot")) model@labels[[2L]] else model@labels
+        subset <- current_subset & .counterfactual_subset(exit, nprods, labels)
     }
     if (is.null(subset)) subset <- current_subset
     nmc <- if (methods::is(model, "Cournot")) {
@@ -1191,6 +1194,13 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         if (!is.null(dots$dmcfunPost)) {
             model@dmcfunPost <- dots$dmcfunPost
         }
+    }
+    # Product exit closes the entire market column. Plant-specific
+    # withdrawals remain separate from market exit on later steps.
+    if (methods::is(model, "Cournot") && any(!subset)) {
+        if (any(rep_len(model@demand, nprods)[!subset] != "linear"))
+            stop("Product exit requires a finite choke price. Log-linear inverse demand has none.")
+        model@productsPost[, !subset] <- FALSE
     }
     .model_solve_equilibrium(fit, model, subset, solver, isMax, dots)
 }

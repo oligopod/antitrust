@@ -1,3 +1,12 @@
+# antitrust 1.0.1.9034
+
+- Apply product exits at every plant in Cournot and Stackelberg markets.
+  Reject whole-market exit where log-linear prices would be infinite.
+- Carry solved budget shares, pricing and bidder capacity across sequential
+  steps. Bidder capacity changes refer to the original bidder rows.
+- Integrate welfare over BLP bargaining and auction draws. Auction
+  allocations now keep a common score origin when ownership changes.
+
 # antitrust 1.0.1.9033
 
 - Use `duty =` in `counterfactual()` or `add_step()` to express a statutory

@@ -38,6 +38,30 @@ setMethod(".promote_post_to_pre", "ANY", function(model, step) {
         model@slopes$meanval <- model@slopes$meanval +
             model@slopes$alpha * (delta - outside_delta)
     }
+    if (methods::is(model, "Auction2ndBLP"))
+        attr(model, "antitrust_blp_auction_price") <- .blp_auction_price(model, FALSE)
+    if (methods::is(model, "Auction2ndCap")) {
+        # Capacity shocks compound on the original rows, even after the
+        # ownership vector contains several rows for a surviving bidder.
+        capacity <- .auction_capacities(model, FALSE)
+        if (is.null(attr(model, "antitrust_bidder_rows", exact = TRUE)))
+            attr(model, "antitrust_bidder_rows") <- as.character(model@ownerPre)
+        attr(model, "antitrust_capacity_pre") <- capacity
+    }
+    if (methods::is(model, "AIDS")) {
+        # Rebase expenditure, shares and prices together. Keep initial
+        # unit costs in units of the new price so price-free models work
+        # and cumulative cost shocks are applied exactly once.
+        cost <- attr(model, "antitrust_aids_cost_ratio", exact = TRUE)
+        if (is.null(cost)) cost <- 1 - calcMargins(model, pre = TRUE)
+        attr(model, "antitrust_aids_cost_ratio") <- cost / (1 + model@priceDelta)
+        model@shares <- calcShares(model, FALSE)
+        model@insideSize <- model@insideSize *
+            (1 + sum(model@shares * model@priceDelta) * (model@mktElast + 1))
+        model@prices <- model@pricePost
+        model@priceDelta[] <- 0
+        model@priceStart[] <- 0
+    }
     # A promoted CES equilibrium has no observed expenditure targets.
     if (methods::is(model, "CES")) attr(model, "antitrust_missing_shares") <- TRUE
     attr(model, "equilibrium_baseline") <- NULL
