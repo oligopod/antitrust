@@ -24,11 +24,14 @@ Convert statutory duties and buyer-price tariff fractions
 \details{
 A statutory duty d corresponds to a buyer-price fraction
   \eqn{d/(1+d)}. The inverse is \eqn{t/(1-t)}. Policy simulations use
-  buyer-price fractions. Convert statutory inputs once before constructing
-  a proposal. Supplying raw rates to a proposal performs no conversion.
+  buyer-price fractions. In \code{\link{counterfactual}} and \code{add_step},
+  \code{duty} converts statutory rates automatically. The \code{tariff}
+  argument accepts rates already expressed as buyer-price fractions.
 }
 \examples{
 tariff_rate(.25)
 tariff_rate(.20, from = "buyer_price")
+# Two equivalent ways to specify a 25 percent duty on products 2 and 3.
+counterfactual(duty = c(0, .25, .25))
 counterfactual(tariff = tariff_rate(c(0, .25, .25)))
 }
