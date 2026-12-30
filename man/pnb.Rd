@@ -27,12 +27,34 @@ The \href{https://github.com/oligopod/antitrust/blob/master/data-raw/pnb.R}{extr
 pnb
 }
 \description{
-Philadelphia National Bank proposed to acquire Girard Trust Corn
-Exchange Bank. The two banks competed for deposits in Philadelphia. The
-example uses 1960 data to estimate how the merger could affect the
-interest rates they paid depositors.
+What if Philadelphia National Bank (PNB) and Girard Trust Corn Exchange
+Bank merged and replaced their two deposit accounts with one? The
+answer depends on the quality of the new account. Quality here means
+everything depositors value apart from the interest rate, such as
+convenient branch locations.
 }
 \details{
+The model uses 1960 data to compare three merger scenarios with
+the outcome if the banks remain independent.
+\itemize{
+  \item Two accounts. The merged bank keeps both accounts and sets
+  a rate for each. Depositors lose $2.816 million a year.
+  \item One account at PNB's quality. Depositors lose the Girard
+  option. Even though the new rate exceeds both rates in the
+  two-account scenario, annual losses rise to $11.858 million.
+  \item One account with improved quality. At any given rate, the
+  new account attracts as much in deposits as both original accounts
+  together would at that rate, holding rival rates fixed. Annual
+  losses fall to $2.404 million.
+}
+
+Both single-account scenarios use the higher of the two banks'
+estimated marginal values of deposits. The model predicts a rate of
+0.377 percent at PNB's quality and 0.258 percent with improved quality.
+The data cannot tell us which quality assumption is more realistic.
+The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
+also varies the outside share.
+
 The extract lists 39 institutions by deposits, each with a distinct
 top holder (the highest entity in its ownership chain).
 The Supreme Court opinion describes 42 commercial banks headquartered
@@ -45,18 +67,6 @@ fits one deposit-rate coefficient to all 39 accounting markdown ratios.
 A markdown is the marginal value of deposits to the bank less the rate
 paid to depositors, in rate points. The antitrustBayes guide uses an
 illustrative 1.5 percent outside share and a supplied rate coefficient.
-
-Estimated annual depositor loss is $2.816 million if the merged bank
-keeps both offers. With one offer, the loss is $11.858 million using
-the larger of the two demand intercepts and $2.404 million using pooled
-appeal. Pooling preserves the two offers' combined deposit demand at a
-common rate, holding other banks' rates fixed. Both one-offer scenarios
-use the higher inferred marginal value of deposits. The default offer
-pays more than either retained offer, yet the loss of variety outweighs
-the rate improvement. The data cannot establish how attractive the
-combined offer would be. The
-\href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
-compares the appeal assumptions and varies the outside share.
 
 The Supreme Court ruled against the proposed merger on June 17, 1963. The
 Court applied a structural presumption based on a combined share of at
@@ -79,19 +89,22 @@ data.frame(bank = pnb$bank[parties], accountingRatio = round(pnb$margins[parties
   retainedRatePct = round(calcPrices(deal, pre = FALSE)[parties], 3),
   row.names = NULL)
 
-default <- simulate(banks, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
+# The default uses the higher fitted quality, here PNB's.
+pnbQuality <- simulate(banks, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
+# Raise quality enough to preserve combined demand at a common rate.
 intercepts <- coef(banks)$meanval[parties]
-pooledAppeal <- log(sum(exp(intercepts)))
-pooled <- simulate(banks, counterfactual(ownership = pnb$ownerPost,
-  combine = list(meanval = pooledAppeal)))
+combinedQuality <- log(sum(exp(intercepts)))
+improved <- simulate(banks, counterfactual(ownership = pnb$ownerPost,
+  combine = list(meanval = combinedQuality)))
 oneRate <- function(fit) {
   rates <- calcPrices(fit, pre = FALSE)
   unname(rates[setdiff(names(rates), pnb$bank)])
 }
 # Convert rate points to fractions and dollars to millions.
-data.frame(offer = c("Two rates", "One rate, default appeal", "One rate, pooled appeal"),
-           singleRatePct = round(c(NA, oneRate(default), oneRate(pooled)), 3),
-           annualLossMillionUSD = round(c(CV(deal), CV(default), CV(pooled)) / 1e8, 3))
+data.frame(scenario = c("Two accounts", "One account, PNB quality",
+                        "One account, improved quality"),
+  singleRatePct = round(c(NA, oneRate(pnbQuality), oneRate(improved)), 3),
+  annualLossMillionUSD = round(c(CV(deal), CV(pnbQuality), CV(improved)) / 1e8, 3))
 }
 \references{
 \insertAllCited{}
