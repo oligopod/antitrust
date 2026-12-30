@@ -145,7 +145,8 @@ supportedModels <- function() {
             welfare = !entry$class %in% c("LogLin", "Auction2ndCap"),
             validation = switch(family, price = "stationarity", margin = "stationarity",
                 quantity = "quantity_kkt", capacity = "complementarity",
-                payment = "payment_identity", "unavailable"),
+                payment = "payment_identity", budget = "stationarity",
+                bidder = "payment_identity", "unavailable"),
             full_check = if (family == "price") "curvature" else "none",
             stringsAsFactors = FALSE,
             row.names = entry$id

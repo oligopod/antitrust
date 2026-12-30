@@ -8,7 +8,9 @@
 \alias{comparison_bertrand}
 \title{Compare solved market outcomes}
 \description{Read predictions from saved equilibria. Multiple inputs report final levels
-side by side. A single input compares each stage with its initial equilibrium.}
+side by side. A single input compares each stage with its initial equilibrium.
+BLP comparison uses integrated quantities and the welfare calculation for
+the fitted conduct. AIDS and PCAIDS comparisons require price levels.}
 \usage{
 compare(..., outcomes = c("price", "quantity", "profit", "consumer_welfare",
   "government_revenue"), market = TRUE, reference = c("auto", "initial",

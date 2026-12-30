@@ -58,7 +58,7 @@
     dp <- ifelse(x@demand == "linear", x@slopes, x@slopes * p / total)
     # Evaluate plant primitives directly, independently of the solver.
     mc <- vapply(seq_len(nrow(q)), function(i) costs[[i]](q[i, ]), numeric(1))
-    if (!pre) mc <- mc * (1 + x@mcDelta)
+    mc <- mc * .plant_cost_factor(x, pre)
     retain <- if ("tariffPre" %in% methods::slotNames(x))
         1 - (if (pre) x@tariffPre else x@tariffPost) else matrix(1, nrow(q), ncol(q))
     grad <- sweep(retain, 2, p, "*") +

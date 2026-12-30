@@ -90,7 +90,9 @@ Use this argument for rates already converted by \code{\link{tariff_rate}}.}
 \item{quality}{A named vector giving the proportional change in each
 product's attractiveness. For flat Logit, a change of 0.05
 adds \code{log1p(0.05)} to its utility intercept. Nested Logit scales this
-shift by the within-nest dissimilarity parameter. In CES it multiplies
+shift by the within-nest dissimilarity parameter. BLP keeps the same
+products and draws, scaling the utility shift by the nest scale for
+nested demand. In CES it multiplies
 the product's demand weight by 1.05.}
 
 \item{entry}{An \code{\link{entrant}} or a list of entrants, each

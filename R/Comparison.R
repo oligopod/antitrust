@@ -57,7 +57,8 @@ comparison_bertrand <- function(object, request) {
 setMethod("comparison_data", "Bertrand", function(object, request) {
     if (!class(object)[1L] %in% c("Linear","Logit","LogitNests","CES","CESNests","AIDS",
           "LogitALM","CESALM","LogitCournotALM","CESCournotALM","LogitNestsALM",
-          "Auction2ndLogit","Auction2ndLogitALM",
+          "Auction2ndLogit","Auction2ndLogitALM","PCAIDS","PCAIDSNests",
+          "LogitBLP","MonComBLP","CournotBLP","Auction2ndBLP","BargainingBLP",
           "LogitCournot","CESCournot","MonComLogit","MonComCES"))
         stop("Unsupported Bertrand subclass")
     comparison_bertrand(object, request)

@@ -48,13 +48,16 @@ setMethod(".promote_post_to_pre", "ANY", function(model, step) {
             attr(model, "antitrust_bidder_rows") <- as.character(model@ownerPre)
         attr(model, "antitrust_capacity_pre") <- capacity
     }
+    if (methods::is(model, "Cournot"))
+        attr(model, "antitrust_plant_cost_delta_pre") <- model@mcDelta
     if (methods::is(model, "AIDS")) {
         # Rebase expenditure, shares and prices together. Keep initial
         # unit costs in units of the new price so price-free models work
         # and cumulative cost shocks are applied exactly once.
         cost <- attr(model, "antitrust_aids_cost_ratio", exact = TRUE)
         if (is.null(cost)) cost <- 1 - calcMargins(model, pre = TRUE)
-        attr(model, "antitrust_aids_cost_ratio") <- cost / (1 + model@priceDelta)
+        attr(model, "antitrust_aids_cost_ratio") <- cost * getRetention(model, TRUE) /
+            (getRetention(model, FALSE) * (1 + model@priceDelta))
         model@shares <- calcShares(model, FALSE)
         model@insideSize <- model@insideSize *
             (1 + sum(model@shares * model@priceDelta) * (model@mktElast + 1))
@@ -108,10 +111,10 @@ setMethod(".promote_post_to_pre", "ANY", function(model, step) {
     "Bargaining2ndCES"
 )
 
-## Quality is additionally supported for LogitBLP via its own
-## sigmaNest-scaled method below (LogitBLP's product dimension is a flat
-## vector for this purpose, unlike entry's ownership/cost-state expansion).
-.quality_supported_classes <- c(.entry_supported_classes, "LogitBLP")
+## BLP price and quantity setters use the sigmaNest-scaled method below.
+## Auction and bargaining use unit scale and inherit the Logit shift.
+.quality_supported_classes <- c(.entry_supported_classes, "LogitBLP", "MonComBLP",
+                                "CournotBLP", "Auction2ndBLP", "BargainingBLP")
 
 .require_supported_transition <- function(model, supported, action) {
     if (!(class(model)[[1L]] %in% supported)) {

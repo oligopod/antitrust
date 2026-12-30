@@ -181,11 +181,13 @@ setMethod(
       object@priceDelta <- exp(priceDelta) - 1
 
       sharePost <- calcShares(object, FALSE)
-      elastPost <- t(elast(object, FALSE))
+      # Multiply each demand elasticity by its revenue share analytically.
+      # An exited product can have exactly zero share on the next solve.
+      weighted <- t(object@slopes) + (object@mktElast + 1) * tcrossprod(sharePost)
+      diag(weighted) <- diag(weighted) - sharePost
       marginPost <- calcMargins(object, FALSE)
-
-
-      thisFOC <- sharePost * diag(ownerPost) + as.vector((elastPost * ownerPost) %*% (sharePost * marginPost))
+      thisFOC <- sharePost * diag(ownerPost) +
+          as.vector((weighted * ownerPost) %*% marginPost)
       thisFOC[!subset] <- sharePost[!subset]
       return(thisFOC)
     }
