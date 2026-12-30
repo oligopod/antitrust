@@ -22,7 +22,8 @@ counterfactual(
   core = NULL,
   ...,
   label = NULL,
-  combine = FALSE
+  combine = FALSE,
+  duty = NULL
 )
 
 add_step(object, ...)
@@ -44,7 +45,8 @@ add_step(object, ...)
   ...,
   step = NULL,
   label = NULL,
-  combine = FALSE
+  combine = FALSE,
+  duty = NULL
 )
 
 combine_counterfactuals(...)
@@ -71,7 +73,8 @@ field instead gives proportional changes in bidder capacity.}
 
 \item{capacity}{Post-counterfactual capacities.}
 
-\item{tariff}{A tariff change, unsupported by antitrust models.}
+\item{tariff}{Post-policy tariff as a fraction of the buyer's price.
+Use this argument for rates already converted by \code{\link{tariff_rate}}.}
 
 \item{quota}{A quota change, unsupported by antitrust models.}
 
@@ -120,6 +123,12 @@ demand it takes the \code{nest} of the product with the largest quantity
 share. Supply a nest for a cross-nest tie. Override any of these three
 assumptions in the list. By default the product label joins its
 source labels with " + ". Prices are solved jointly after replacement.}
+
+\item{duty}{Post-policy statutory duty as a fraction of the seller's
+receipts. For example, a 25 percent duty corresponds to 20 percent
+of the buyer's price. Supply either \code{duty} or \code{tariff} for
+each step. Both require a model that supports tariffs, such as a
+tariff model from the \pkg{trade} package.}
 
 \item{object}{The \code{Counterfactual} proposal to which a step is appended.}
 

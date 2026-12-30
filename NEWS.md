@@ -1,3 +1,9 @@
+# antitrust 1.0.1.9033
+
+- Use `duty =` in `counterfactual()` or `add_step()` to express a statutory
+  duty on seller receipts. The existing `tariff =` argument still takes
+  a fraction of the buyer's price. Both forms create the same tariff field.
+
 # antitrust 1.0.1.9032
 
 - Restore support for Logit subclasses with a vector of positive finite

@@ -191,7 +191,12 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 .build_step <- function(ownership = NULL, costs = NULL, exit = NULL,
                         capacity = NULL, tariff = NULL, quota = NULL,
                         bargaining = NULL, leader = NULL, products = NULL,
-                        quality = NULL, entry = NULL, core = NULL, label = NULL, combine = FALSE) {
+                        quality = NULL, entry = NULL, core = NULL, label = NULL, combine = FALSE,
+                        duty = NULL) {
+    if (!is.null(duty)) {
+        if (!is.null(tariff)) stop("Supply either 'duty' or 'tariff', not both.")
+        tariff <- tariff_rate(duty)
+    }
     entry <- .normalize_entry_field(entry)
     .validate_entry_labels(entry)
     .validate_quality_field(quality)
@@ -256,7 +261,13 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 #'   field instead gives proportional changes in bidder capacity.
 #' @param exit Products to remove, or a logical active-product vector.
 #' @param capacity Post-counterfactual capacities.
-#' @param tariff A tariff change, unsupported by antitrust models.
+#' @param tariff Post-policy tariff as a fraction of the buyer's price.
+#'   Use this argument for rates already converted by \code{\link{tariff_rate}}.
+#' @param duty Post-policy statutory duty as a fraction of the seller's
+#'   receipts. For example, a 25 percent duty corresponds to 20 percent
+#'   of the buyer's price. Supply either \code{duty} or \code{tariff} for
+#'   each step. Both require a model that supports tariffs, such as a
+#'   tariff model from the \pkg{trade} package.
 #' @param quota A quota change, unsupported by antitrust models.
 #' @param bargaining Post-counterfactual bargaining parameters.
 #' @param leader Post-counterfactual leader indicators for Stackelberg models.
@@ -302,14 +313,15 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 counterfactual <- function(ownership = NULL, costs = NULL, exit = NULL,
                            capacity = NULL, tariff = NULL, quota = NULL,
                            bargaining = NULL, leader = NULL, products = NULL,
-                           quality = NULL, entry = NULL, core = NULL, ..., label = NULL, combine = FALSE) {
+                           quality = NULL, entry = NULL, core = NULL, ...,
+                           label = NULL, combine = FALSE, duty = NULL) {
     extras <- list(...)
     if (length(extras)) {
         stop("counterfactual() accepts economic-environment fields only; use update() or respecify() for model specification changes")
     }
     step <- .build_step(
         ownership = ownership, costs = costs, exit = exit,
-        capacity = capacity, tariff = tariff, quota = quota,
+        capacity = capacity, tariff = tariff, quota = quota, duty = duty,
         bargaining = bargaining, leader = leader, products = products,
         quality = quality, entry = entry, core = core, label = label, combine = combine
     )
@@ -328,7 +340,8 @@ setMethod("add_step", "Counterfactual", function(object, ownership = NULL,
                                                   quota = NULL, bargaining = NULL,
                                                   leader = NULL, products = NULL,
                                                   quality = NULL, entry = NULL, core = NULL, ...,
-                                                  step = NULL, label = NULL, combine = FALSE) {
+                                                  step = NULL, label = NULL, combine = FALSE,
+                                                  duty = NULL) {
     extras <- list(...)
     if (length(extras)) {
         stop("add_step() accepts economic-environment fields only; use update() or respecify() for model specification changes")
@@ -339,7 +352,7 @@ setMethod("add_step", "Counterfactual", function(object, ownership = NULL,
     }
     changes <- .build_step(
         ownership = ownership, costs = costs, exit = exit,
-        capacity = capacity, tariff = tariff, quota = quota,
+        capacity = capacity, tariff = tariff, quota = quota, duty = duty,
         bargaining = bargaining, leader = leader, products = products,
         quality = quality, entry = entry, core = core, label = label, combine = combine
     )

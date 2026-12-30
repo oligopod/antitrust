@@ -11,3 +11,21 @@ test_that("a statutory subsidy or duty preserves net receipts and product positi
     expect_error(tariff_rate(1, "buyer_price"), "below 1")
     expect_error(tariff_rate(.2, "stat"), "from")
 })
+
+test_that("each policy step converts statutory duties exactly once", {
+    rates <- matrix(c(.25, 0, -.2, 1.5), 2, dimnames = list(c("A","B"), c("x","y")))
+    first <- counterfactual(duty = rates, label = "Initial")
+    expect_equal(first@steps[[1]]@changes$tariff, 1 - 1 / (1 + rates))
+    revised <- add_step(first, duty = rates / 2, label = "Cut")
+    expect_equal(revised@steps[[2]]@changes$tariff, 1 - 1 / (1 + rates / 2))
+    expect_identical(revised@steps[[1]], first@steps[[1]])
+    expect_identical(counterfactual(duty = c(import = .25)),
+                     counterfactual(tariff = c(import = .2)))
+    expect_identical(counterfactual(NULL, NULL, NULL, NULL, .25),
+                     counterfactual(tariff = .25))
+    expect_error(counterfactual(tariff = 0, duty = .25), "duty.*tariff")
+    expect_error(add_step(first, tariff = .2, duty = 0), "duty.*tariff")
+    expect_error(add_step(first, step = first, duty = .25), "individual changes")
+    expect_error(counterfactual(duty = c(0, NA_real_)), "finite")
+    expect_error(add_step(first, duty = -1), "exceed -1")
+})
