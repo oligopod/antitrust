@@ -17,26 +17,132 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(antitrust)
 ```
 
-Why might two models match today's prices, shares and observed margin
-yet predict different price changes after an acquisition? The same
-question arises when a firm's costs fall or a new product enters.
-Demand determines where customers switch and how sensitive they are
-to prices away from the baseline. Conduct determines how firms respond
-when they set prices, choose quantities, bargain or bid.
+If A buys B, how much will A raise its price? The same prices, sales
+shares and observed margin support three answers in this example.
+A's price rises **10.7%** when firms set prices, **3.4%** when they
+choose quantities and **0%** under monopolistic competition. The
+[conduct comparison](#compare-conduct-using-the-same-market-observations)
+shows why each model fits a different price sensitivity to the same evidence.
 
-The [conduct comparison](#compare-conduct-using-the-same-market-observations)
-fits the same retail observations under price competition, quantity competition
-and monopolistic competition. The [workflow vignette](Workflow.html) walks
-through fitting and simulating a merger under Bertrand pricing.
+## Conduct comparison on a common market {#compare-conduct-using-the-same-market-observations}
 
-**Reading guide.** Basic R and intermediate microeconomics are enough
-for the [conduct comparison](#compare-conduct-using-the-same-market-observations). The derivations use partial derivatives.
-For a class on model choice, follow the conduct comparison with
-[demand curvature](#optional-comparison-of-demand-curvature-around-a-common-baseline).
-For an application, use the tables below to select a model. Run the first
-code block in the conduct comparison to define the retail data and
-`fit_b` before trying the [wage](#wages) or [bargaining](#buyer-power)
-examples. If running code outside this guide, first load `library(antitrust)`.
+A, B and C each sell one product. Together they serve 80% of potential
+buyers. The rest buy none of the products. A's 40% margin at a price
+of 2 implies a marginal cost of 1.20. We leave B's and C's margins
+unknown and fit Logit demand
+under Bertrand pricing, differentiated Cournot quantity competition
+and monopolistic competition (the atomistic case).
+
+Load `library(antitrust)` to run the examples. The [wage](#wages)
+and [bargaining](#buyer-power) examples reuse this first block.
+
+```{r conduct}
+prices <- c(2, 2.2, 2.5)
+shares <- c(.35, .25, .20)
+margins <- c(.40, NA, NA)
+owners <- c("A", "B", "C")
+fit_b <- calibrate("logit", "bertrand", prices = prices, shares = shares,
+                   margins = margins, ownerPre = owners, insideSize = 100)
+fit_c <- calibrate("logit", "cournot", prices = prices, shares = shares,
+                   margins = margins, ownerPre = owners, insideSize = 100)
+fit_m <- calibrate("logit", "moncom", prices = prices, shares = shares,
+                   margins = margins, ownerPre = owners, insideSize = 100)
+```
+
+The Cournot optimizer can warn that its line search ended abnormally.
+Check the fitted shares and A's margin before using the estimates.
+
+```{r conduct-fit}
+fits <- list(Bertrand = fit_b, Cournot = fit_c, Atomistic = fit_m)
+fit_check <- function(x) {
+  c(max_share_gap_pp = 100 * max(abs(calcShares(x) - shares)),
+    A_margin_pct = 100 * calcMargins(x)[[1]],
+    alpha = unname(coef(x)$alpha), B_cost = calcMC(x)[[2]])
+}
+knitr::kable(t(vapply(fits, fit_check, numeric(4))), digits = c(4, 4, 3, 2))
+```
+
+The largest absolute share gap is in percentage points. Each model
+matches A's margin to within 0.001 percentage point and reproduces
+the observed shares to numerical precision. Each conduct assumption gives
+a different relationship between the price coefficient and A's margin.
+The resulting demand estimates imply different costs for B, whose margin
+was unobserved. Its fitted unit cost is 1.51 under Bertrand, 1.55 under
+Cournot and 1.40 under monopolistic competition.
+
+Simulate the same merger from each fit and compare the percentage price
+changes. The Laspeyres index holds baseline quantities fixed and measures
+how much the cost of that basket changes at the new prices.
+
+```{r conduct-merger}
+proposal <- counterfactual(ownership = c("A", "A", "C"))
+merger_b <- simulate(fit_b, proposal)
+merger_c <- simulate(fit_c, proposal)
+merger_m <- simulate(fit_m, proposal)
+runs <- list(Bertrand = merger_b, Cournot = merger_c, Atomistic = merger_m)
+effects <- 100 * t(vapply(runs, calcPriceDelta, numeric(3)))
+colnames(effects) <- owners
+basket <- 100 * vapply(runs, calcPriceDelta, numeric(1),
+                       market = TRUE, index = "laspeyres")
+knitr::kable(cbind(effects, Basket = basket), digits = 1,
+             caption = "Price changes from each game's premerger prices (%)")
+```
+
+With Bertrand pricing, A now earns a margin on sales that switch to B.
+With Cournot competition, A considers how a reduction in output raises
+the prices of both products. In the atomistic model, firms take the
+aggregate demand index as given. Neither marginal cost nor the markup
+changes when ownership changes.
+
+The [workflow example](Workflow.html#check-what-calibration-matched)
+also uses B's and C's margins. Here we set both to `NA`, which explains
+why even the Bertrand prediction for A changes from 11.4% to 10.7%.
+
+```{r conduct-figure, echo=FALSE, fig.width=6.3, fig.height=3.3, fig.alt="Price increases for A and B are largest under Bertrand and zero under monopolistic competition."}
+par(mar = c(3, 4, 1, 1))
+barplot(t(effects), beside = TRUE, names.arg = c("Bertrand", "Cournot", "Atomistic"),
+        col = c("#245b87", "#a43c37", "#437745"), ylab = "Price change (%)",
+        legend.text = c("A", "B", "C"), args.legend = list(bty = "n"),
+        ylim = range(0, effects) * 1.12)
+abline(h = 0, col = "grey50")
+```
+
+**Where to go next.** The table answers the merger question. To run
+a merger with cost savings, see the [workflow guide](Workflow.html).
+To choose a model for your data, skip to [model selection](#choosing-demand-and-conduct-from-your-data).
+For the underlying equations, see [Logit demand](#flat-logit-as-a-running-example)
+and [equilibrium margins](#equilibrium-margins-and-identification).
+
+### Comparing final prices and price changes
+
+Use `compare()` to collect the three results. By default each model
+weights prices by its own final quantities. Use
+`reference = "initial"` for within-model changes on a fixed basket.
+
+```{r compare-final}
+compare(runs)
+compare(runs, reference = "initial", index = "laspeyres", outcomes = "price")
+```
+
+### What if demand stays fixed?
+
+An analyst who already accepts the Bertrand demand estimate may want to
+change the conduct assumption while retaining that demand curve. The
+registered translation to Cournot does this by recovering the costs that
+support the baseline under quantity competition. Compare those results with
+the Cournot model calibrated directly from the observations. The translation
+may warn that it ignores the supplied shares because the retained Logit
+demand parameters already determine shares at the given prices.
+
+```{r conduct-routes}
+cournot_translation <- respecify(fit_b, conduct = "cournot")
+translated_merger <- simulate(cournot_translation, proposal)
+round(100 * c(calibrated_pct = calcPriceDelta(merger_c)[[1]],
+              translated_pct = calcPriceDelta(translated_merger)[[1]]), 1)
+```
+
+With the translated demand curve, Cournot competition gives a 6.1% increase
+in A's price, compared with 3.4% when Cournot is calibrated directly.
 
 ## Model selection {#choosing-demand-and-conduct-from-your-data}
 
@@ -65,7 +171,7 @@ parameters the analyst wants to recover.
 | Specification | Additional information and its role |
 |:--|:--|
 | Flat Logit or CES | With a known market boundary, a usable margin can pin down price sensitivity. Additional margins let you check the fit. Use quantity shares for Logit and expenditure shares for CES. |
-| ALM with an unknown outside share | Inside shares alone leave the size of the outside option open. Use margins that provide independent information and, where supported, a market elasticity to help separate market size from price sensitivity. |
+| Antitrust Logit Model (ALM) with an unknown outside share | Inside shares alone leave the size of the outside option open. Use margins that provide independent information and, where supported, a market elasticity to help separate market size from price sensitivity. |
 | Nested Logit | Supply nest assignments and at least one more observed margin than the number of multi-product nests for a known outside share. Within-nest substitution must be distinguishable from substitution across nests. |
 | Observed-data BLP | Supply `s0` and at least two informative margins. The margins must provide distinct information about the level and spread of price sensitivity. |
 
@@ -83,6 +189,10 @@ two identical single-product firms can supply the same pricing equation twice.
 | [Monopolistic competition](#equilibrium-margins-and-identification) | Prices, holding the aggregate demand index fixed | An ownership change alone leaves the pricing conditions unchanged. |
 
 ## Flat Logit demand {#flat-logit-as-a-running-example}
+
+**Optional derivation.** The next two sections explain how shares and
+margins identify price sensitivity. To see the effect of changing
+demand instead, go to the [curvature comparison](#optional-comparison-of-demand-curvature-around-a-common-baseline).
 
 Under Logit demand, each consumer buys one unit of one product or takes an
 outside option whose utility is normalized to zero. With mean utility
@@ -222,112 +332,6 @@ solve. Try different `priceStart` values to look for other stationary
 points. Global optimality and uniqueness require separate evidence.
 Quantifying statistical uncertainty about the original observations requires
 a sampling model.
-
-## Conduct comparison on a common market {#compare-conduct-using-the-same-market-observations}
-
-Suppose A, B and C each sell one product. We observe all three prices and
-shares, along with A's margin. At a price of 2, A's 40% margin implies a
-marginal cost of 1.20. Can the same observations tell us how much A will
-raise its price after buying B? We fit flat Logit demand under three conduct
-assumptions and compare the price coefficients and the inferred cost of B's
-product. Checking the fitted shares and A's margin is especially useful if
-the Cournot optimizer warns that its line search terminated abnormally.
-
-```{r conduct}
-prices <- c(2, 2.2, 2.5)
-shares <- c(.35, .25, .20)
-margins <- c(.40, NA, NA)
-owners <- c("A", "B", "C")
-fit_b <- calibrate("logit", "bertrand", prices = prices, shares = shares,
-                   margins = margins, ownerPre = owners, insideSize = 100)
-fit_c <- calibrate("logit", "cournot", prices = prices, shares = shares,
-                   margins = margins, ownerPre = owners, insideSize = 100)
-fit_m <- calibrate("logit", "moncom", prices = prices, shares = shares,
-                   margins = margins, ownerPre = owners, insideSize = 100)
-
-rbind(observed = shares, Bertrand = calcShares(fit_b),
-      Cournot = calcShares(fit_c), Atomistic = calcShares(fit_m))
-data.frame(
-  conduct = c("Bertrand", "Cournot", "Atomistic"),
-  margin_1_pct = 100 * c(calcMargins(fit_b)[[1]], calcMargins(fit_c)[[1]],
-                         calcMargins(fit_m)[[1]]),
-  alpha = c(coef(fit_b)$alpha, coef(fit_c)$alpha, coef(fit_m)$alpha),
-  cost_2 = c(calcMC(fit_b)[[2]], calcMC(fit_c)[[2]], calcMC(fit_m)[[2]])
-)
-```
-
-Each model matches A's margin to within 0.001 percentage point and reproduces
-the observed shares to numerical precision. Each conduct assumption gives
-a different relationship between the price coefficient and A's margin.
-The resulting demand estimates imply different costs for B, whose margin
-was unobserved. Its fitted unit cost is 1.51 under Bertrand, 1.55 under
-Cournot and 1.40 under monopolistic competition.
-
-Simulate the same merger from each fit and compare the percentage price
-changes. The Laspeyres index holds baseline quantities fixed and measures
-how much the cost of that basket changes at the new prices.
-
-```{r conduct-merger}
-proposal <- counterfactual(ownership = c("A", "A", "C"))
-merger_b <- simulate(fit_b, proposal)
-merger_c <- simulate(fit_c, proposal)
-merger_m <- simulate(fit_m, proposal)
-rbind(Bertrand = 100 * calcPriceDelta(merger_b),
-      Cournot = 100 * calcPriceDelta(merger_c),
-      Atomistic = 100 * calcPriceDelta(merger_m))
-100 * c(
-  Bertrand = calcPriceDelta(merger_b, market = TRUE, index = "laspeyres"),
-  Cournot = calcPriceDelta(merger_c, market = TRUE, index = "laspeyres"),
-  Atomistic = calcPriceDelta(merger_m, market = TRUE, index = "laspeyres")
-)
-```
-
-After the acquisition, A's price rises by 10.7% under Bertrand and 3.4% under
-differentiated Cournot. Under monopolistic competition its price stays fixed,
-since A's pricing condition still concerns only its own product.
-
-The [workflow example](Workflow.html#check-what-calibration-matched)
-also uses B's and C's margins. Here we set both to `NA`, which explains
-why even the Bertrand prediction for A changes from 11.4% to 10.7%.
-
-```{r conduct-figure, echo=FALSE, fig.width=6.3, fig.height=3.3, fig.alt="Price increases for A and B are largest under Bertrand and zero under monopolistic competition."}
-effects <- 100 * rbind(calcPriceDelta(merger_b), calcPriceDelta(merger_c),
-                       calcPriceDelta(merger_m))
-par(mar = c(3, 4, 1, 1))
-barplot(t(effects), beside = TRUE, names.arg = c("Bertrand", "Cournot", "Atomistic"),
-        col = c("#245b87", "#a43c37", "#437745"), ylab = "Price change (%)",
-        legend.text = c("A", "B", "C"), args.legend = list(bty = "n"),
-        ylim = range(0, effects) * 1.12)
-abline(h = 0, col = "grey50")
-```
-
-To tabulate several models side by side, pass them to `compare()`. For final
-predictions, each model weights prices by its own final quantities; use
-`reference = "initial"` for within-model changes on a fixed basket.
-
-```{r compare-final}
-runs <- list(Bertrand = merger_b, Cournot = merger_c, Atomistic = merger_m)
-compare(runs)
-compare(runs, reference = "initial", index = "laspeyres", outcomes = "price")
-```
-
-An analyst who already accepts the Bertrand demand estimate may want to
-change the conduct assumption while retaining that demand curve. The
-registered translation to Cournot does this by recovering the costs that
-support the baseline under quantity competition. Compare those results with
-the Cournot model calibrated directly from the observations. The translation
-may warn that it ignores the supplied shares because the retained Logit
-demand parameters already determine shares at the given prices.
-
-```{r conduct-routes}
-cournot_translation <- respecify(fit_b, conduct = "cournot")
-translated_merger <- simulate(cournot_translation, proposal)
-100 * c(calibrated = calcPriceDelta(merger_c)[[1]],
-        translated = calcPriceDelta(translated_merger)[[1]])
-```
-
-With the translated demand curve, Cournot competition gives a 6.1% increase
-in A's price, compared with 3.4% when Cournot is calibrated directly.
 
 ## Demand curvature around a common baseline {#optional-comparison-of-demand-curvature-around-a-common-baseline}
 
@@ -930,6 +934,13 @@ nested <- with(pnb, calibrate("logit_nests", "bertrand", prices = prices,
   shares = deposit_shares, margins = margins, ownerPre = ownerPre,
   labels = bank, output = FALSE, insideSize = attr(pnb, "insideSize"),
   nests = bank_nests))
+```
+
+The boundary warning means the fitted nest gives the three large banks
+no extra substitution relative to flat Logit. Check the welfare effects
+under both specifications.
+
+```{r pnb-compare-nests}
 nested_two <- simulate(nested, merger)
 nested_one <- simulate(nested, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
 nested_harm <- c(CV(nested_two), CV(nested_one)) / 100 / 1e6
@@ -942,8 +953,7 @@ knitr::kable(data.frame(
 
 The fitted dissimilarity for the three largest banks is
 `r format(coef(nested)$sigma[["Three largest"]])`, the flat-Logit
-boundary. The markdowns favor no additional substitution within that group,
-so the two fits give the same welfare prediction for both scenarios in the table.
+boundary. Both specifications give the same welfare prediction in each scenario.
 
 ### Procurement auctions and bargaining
 
@@ -1275,9 +1285,16 @@ batch <- simulate_markets(
   cost_rule = "uniform", cost_range = c(50, 100), seed = 101,
   seed_schedule = "legacy"
 )
+```
+
+A solver warning about small steps (`termcd = 2`) can appear even
+when the postmerger prices satisfy the pricing equations. Inspect the
+number of accepted draws and the largest scaled residual.
+
+```{r synthetic-check}
 print(batch)
 sim_summary <- as.data.frame(do.call(rbind, Filter(Negate(is.null), batch$markets)))
-max(sim_summary$max_scaled_foc)
+c(max_scaled_residual = max(sim_summary$max_scaled_foc))
 round(cor(sim_summary[c("delta_hhi", "cmcr_pct")],
           sim_summary[c("merging_price_pct", "market_price_pct")]), 2)
 ```
