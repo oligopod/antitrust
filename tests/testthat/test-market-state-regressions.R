@@ -70,6 +70,12 @@ test_that("capacity auction paths retain survivor mass after a merger", {
     z <- final_result(simulate(path, counterfactual(costs = c(-.2, 0, 0))))
     expect_equal(as.numeric(calcShares(z, FALSE, exAnte = FALSE)), c(.82, NA, .05)/.87)
     expect_true(all(checkEquilibrium(z)$status == "pass"))
+    # Expected payments and costs per opportunity use the purchase
+    # probability once, even when a bidder survives on two original rows.
+    totals <- compare(z, outcomes = c("quantity", "profit"))
+    chance <- cdfG(z, pre = FALSE)
+    expect_equal(totals$post, as.numeric(c(chance, chance *
+        (calcExpectedPrice(z, FALSE) - calcExpectedLowestCost(z, FALSE)))), tolerance = 1e-6)
     z@pricePost[3] <- z@pricePost[3] + .1
     bad <- checkEquilibrium(z)
     expect_true(any(bad$check == "payment_identity" & bad$status == "fail"))
@@ -128,7 +134,7 @@ test_that("fixed-roster BLP quality changes shift choice weights without moving 
         expect_equal(as.numeric(calcShares(x, TRUE)), c(.2,.3,.1), tolerance = 1e-7)
         s <- as.numeric(calcShares(x, FALSE))
         # In auctions a quality change leaves the cost index unchanged.
-        movement <- if (conduct == "auction2nd") 0 else x@pricePost[1] - 2
+        movement <- if (conduct == "auction2nd") 0 else x@pricePost[[1]] - 2
         odds <- s[1] / (1 - sum(s))
         expect_equal(as.numeric(odds), .25/.4 * exp(-1.5 * movement), tolerance = 1e-6)
         expect_equal(compare(x, outcomes = "quantity")$delta,
@@ -143,4 +149,34 @@ test_that("PCAIDS diagnostics detect stale solutions without observed price leve
     x@priceDelta[] <- 0
     bad <- checkEquilibrium(x)
     expect_true(any(bad$check == "stationarity" & bad$status == "fail"))
+})
+
+test_that("resumed mixed auction quality and additive costs keep the original score origin", {
+    fit <- .blp_path_fit()
+    proposal <- counterfactual(quality = c(Prod1 = .25))
+    path <- simulate(fit, add_step(proposal, costs = c(-.06,0,0)))
+    path <- simulate(path, counterfactual(costs = c(-.04,0,0)))
+    # Independent logit benchmark at each endpoint. Conditional winner
+    # rents are deducted once when valuing buyer welfare.
+    rent <- function(s) sum(-log1p(-s))/1.5
+    gain <- function(cut) {
+        weights <- c(.25*exp(1.5*cut),.3,.1)
+        total <- .4 + sum(weights)
+        log(total)/1.5 - rent(weights / total) + rent(c(.2,.3,.1))
+    }
+    expected <- vapply(c(0,.06,.10), gain, numeric(1)) * fit@model@mktSize
+    expect_equal(compare(path, outcomes = "consumer_welfare")$delta, expected, tolerance = 1e-7)
+    expect_equal(compare(path, outcomes = "consumer_welfare", reference = "previous")$delta,
+                 diff(c(0,expected)), tolerance = 1e-7)
+})
+
+test_that("nested PCAIDS checks the same solved shares after promotion", {
+    fit <- calibrate("pcaids_nests", "bertrand", prices = c(2.9,3.4,2.2),
+        shares = c(.2,.3,.5), margins = c(.33,.36,.44), ownerPre = LETTERS[1:3],
+        knownElast = -3, mktElast = -1, nests = c("H","L","L"),
+        priceStart = numeric(3), nestsParmStart = .5)
+    path <- simulate(fit, add_step(counterfactual(ownership = c("A","A","C"))))
+    expect_equal(calcShares(final_result(path), FALSE),
+                 calcShares(result_at(path, 1), FALSE), tolerance = 1e-5)
+    expect_true(all(checkEquilibrium(path)$status == "pass"))
 })

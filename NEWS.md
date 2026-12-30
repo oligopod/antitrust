@@ -1,3 +1,9 @@
+# antitrust 1.0.1.9036
+
+- Compare capacity auction win probabilities and expected bidder profits.
+- Value BLP quality changes and resumed paths directly from the initial
+  market using the fitted draws and original cost reference.
+
 # antitrust 1.0.1.9035
 
 - Preserve plant cost shocks in subsequent baseline costs and diagnostics.

@@ -2,6 +2,7 @@
 \alias{compare}
 \alias{comparison_data}
 \alias{comparison_data,Bertrand-method}
+\alias{comparison_data,Auction2ndCap-method}
 \alias{comparison_data,Cournot-method}
 \alias{comparison_data,CounterfactualPath-method}
 \alias{comparison_state}
@@ -37,7 +38,10 @@ or changes from the preceding step. Auto selects final for multiple objects and 
 }
 \details{
 Supports differentiated Logit and CES Bertrand, Cournot and monopolistic competition,
-nested Bertrand, AIDS, second-score Logit auctions (conditional prices), homogeneous Cournot and Stackelberg, paths and registered extensions.
+nested Bertrand, AIDS and PCAIDS, BLP, second-score Logit and capacity auctions,
+homogeneous Cournot and Stackelberg, paths and registered extensions. Auction
+prices are conditional on winning. In capacity auctions quantities are win
+probabilities and profits are expected returns per opportunity.
 Use comparable units and scales. Product identifiers are local to each object.
 With several named results, the default price column gives levels.
 Use \code{reference = "initial"} for percentage changes from each baseline,
@@ -50,7 +54,8 @@ revenue are totals over active products. Joint plant profit is market-only.
 Consumer welfare is minus monetary compensating variation, never a level.
 Final tables label this change from each object's own initial state.
 Unavailable scope, scale or endpoint pairs yield missing values. Multi-step
-welfare is evaluated directly for supported unchanged-demand logit paths only.
+welfare is evaluated directly for supported unchanged-demand Logit and Linear
+paths, and from the initial market for BLP paths with fixed draws and roster.
 No compensation is added across steps. Percent changes require positive baselines.
 }
 \value{A long data frame keyed by object, step, reference_step, market, tier,
