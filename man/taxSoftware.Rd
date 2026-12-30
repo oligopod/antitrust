@@ -15,7 +15,7 @@ Unreported changes are missing.
 \insertCite{majure2012;textual}{antitrust}. Shares and simulation results from United States v.
 H&R Block, Inc., 833 F. Supp. 2d 36 (D.D.C. 2011),
 Memorandum Opinion, background and Warren-Boulton simulation results,
-pp. 51 and 76--78. \url{https://www.justice.gov/atr/case-document/file/498141/dl}
+pp. 35--36, 51 and 75--78. \url{https://www.justice.gov/atr/case-document/file/498141/dl}
 }
 \usage{
 taxSoftware
@@ -23,26 +23,35 @@ taxSoftware
 \description{
 H&R Block proposed to acquire TaxACT in 2010. Both competed with
 Intuit's TurboTax to sell software to people preparing their own US tax
-returns. The example compares price predictions based on market shares
-with predictions based on how taxpayers switched between providers.
+returns. The government's expert predicted a TaxACT price increase of
+12.2 percent using share-based diversion and 10.5 percent using
+switching-based diversion. For H&R Block the estimates were 2.5 and
+2.2 percent.
 }
 \details{
-Grouping the remaining firms into one category overstates the level of
-the Herfindahl-Hirschman Index (HHI). Their contribution cancels when
-computing the change in HHI, so the example can recover the increase
-without separate shares for each firm. The expert simulated both sets of
-price changes.
+Internal Revenue Service (IRS) records track changes in filing method
+or provider from one tax year to the next. The expert used observed
+switching as a proxy for diversion, the fraction of customers lost
+after a price increase who choose a particular alternative. Switching
+can also reflect changes in filing needs.
+
+The reported shares imply an increase of about 399 points in the
+Herfindahl-Hirschman Index (HHI). Exact index levels require separate
+shares for the firms in \code{Other}. Their combined contribution
+cancels in the merger-related change. The example compares the
+expert's published predictions directly.
 
 A federal court blocked the acquisition on October 31, 2011. The court
 released its public opinion on November 10, 2011.
 \href{https://www.justice.gov/atr/case/us-v-hr-block-inc-et-al}{DOJ case}.
 }
 \examples{
-with(taxSoftware, HHI(shares, ownerPost) - HHI(shares, ownerPre))
+changeHHIPoints <- with(taxSoftware, HHI(shares, ownerPost) - HHI(shares, ownerPre))
+c(increaseHHIPoints = round(changeHHIPoints, 1))
 with(subset(taxSoftware, !is.na(switching)),
      data.frame(product, share_based_pct = 100 * proportional,
                 switching_based_pct = 100 * switching,
-                gap_pp = 100 * (proportional - switching)))
+                gap_pp = round(100 * (proportional - switching), 1)))
 }
 \references{
 \insertAllCited{}

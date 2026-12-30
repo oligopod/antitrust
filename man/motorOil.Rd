@@ -5,12 +5,15 @@
 \alias{motorOil}
 \title{Pennzoil and Quaker State merger}
 \format{
-A data frame with 7 rows. \code{product} identifies each option. \code{ownerPre} and \code{ownerPost} identify its owners.
+A data frame with seven rows for conventional passenger-car motor
+oils. \code{product} identifies each option. \code{ownerPre} and
+\code{ownerPost} identify its owners.
 \code{prices} are dollars per quart and \code{shares} are Table 1 shares.
 \code{ownElasticity} is the estimated own-price elasticity.
 \code{effect} is the estimated log price effect relative to private label
 (missing for that control). The \code{elasticities} attribute gives the
-OLS AIDS matrix with quantity brands in rows and price brands in columns.
+Almost Ideal Demand System elasticity matrix estimated by ordinary least
+squares, with quantity brands in rows and price brands in columns.
 }
 \source{
 \insertCite{weinberg2008;textual}{antitrust}, Tables 1 and 2 and Appendix A, Table 1, supplied the inputs.
@@ -22,9 +25,10 @@ motorOil
 }
 \description{
 Pennzoil acquired Quaker State in 1998, combining two leading US motor
-oil brands. The data cover conventional motor oil for passenger cars.
-The study compares changes in the two brands' retail prices with changes
-in store-brand prices.
+oil brands. Using Quaker State's own-price elasticity, the model
+predicts an 8.6 log point price increase for Quaker State relative to
+store brands, close to the paper's retrospective estimate of 7.65.
+Using Pennzoil's elasticity gives 15.3.
 }
 \details{
 Table 1 labels the shares as volume shares, while the text describes
@@ -40,10 +44,11 @@ difference-in-differences estimates. The other two give the example's
 predictions. All three measure log price changes relative to store
 brands, multiplied by 100.
 
-Using Pennzoil's elasticity (-1.81) predicts a 15.3 log point increase
-for Quaker State. Using Quaker State's own elasticity (-3.44) lowers
-that prediction to 8.6, closer to the retrospective estimate of 7.65.
-Changing this one input changes substitution across all brands.
+Changing the calibration elasticity from Pennzoil's -1.81 to Quaker
+State's -3.44 changes substitution across all brands. The retrospective
+estimates for rival brands vary, including a 4.32 log point decline
+for Havoline relative to store brands. The comparison leaves the
+sources of the differences across brands unresolved.
 
 The transaction closed on December 30, 1998. The cited filing gives the
 closing date. No separate public FTC or DOJ decision was identified.
@@ -61,8 +66,10 @@ relativeChange <- function(brand) {
   change <- log1p(calcPriceDelta(result))
   100 * (change - change[d$product == "Private"])
 }
-cbind(estimate = 100 * d$effect, usePennzoil = relativeChange("Pennzoil"),
-      useQuaker = relativeChange("Quaker"))
+logPoints <- cbind(retrospective = 100 * d$effect,
+  pennzoilElasticity = relativeChange("Pennzoil"),
+  quakerElasticity = relativeChange("Quaker"))
+round(logPoints, 2)
 }
 \references{
 \insertAllCited{}

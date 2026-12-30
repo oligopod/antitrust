@@ -6,8 +6,9 @@
 \title{AT&T and MCI long-distance services}
 \format{
 A six-row data frame. \code{product} identifies each option. \code{ownerPre} and \code{ownerPost} identify its owners.
-\code{prices} are dollars per unit, \code{quantities} are billions of units,
-\code{shares} are normalized quantities and \code{margins} are proportional
+\code{prices} are dollars per service unit. \code{quantities} are billions of
+service units inferred from shares using a 55.3 billion dollar market.
+Figure 2 does not specify a physical unit. \code{shares} are normalized quantities and \code{margins} are proportional
 margins, missing where unavailable.
 }
 \source{
@@ -24,14 +25,16 @@ common ownership, the merged firm would keep the customers who switched
 to AT&T.
 }
 \details{
-Both calibrations use a market elasticity of -0.7 and margin data
-to estimate the outside share and price sensitivity.
-Using AT&T's margin alone predicts an MCI margin of 25.73 percent.
-Fitting both rounded margins brings MCI's predicted price increase
-from 26.19 to 26.11 percent, close to the published 26.12 percent.
-The two input margins themselves come from a Logit model, so the
-comparison checks internal consistency and provides no independent
-evidence about costs.
+Fitting both carriers' rounded margins gives a predicted MCI price
+increase of 26.11 percent, close to the published 26.12 percent.
+Fitting AT&T's margin alone gives a 26.19 percent increase and
+implies a baseline MCI margin of 25.73 percent.
+
+Both calibrations use the Antitrust Logit Model (\code{alm}) with
+a market elasticity of -0.7 and margin data to estimate the outside
+share and price sensitivity. The two input margins themselves come
+from a Logit model. The close fit checks internal consistency and
+provides no independent evidence about costs.
 
 This hypothetical merger has no agency decision or decision date.
 }
@@ -44,14 +47,18 @@ fitCalls <- function(m) {
 }
 att <- fitCalls(ifelse(d$product == "ATT", d$margins, NA_real_))
 both <- fitCalls(d$margins)
-cbind(reference = d$margins, attOnly = calcMargins(att), both = calcMargins(both))
+marginPct <- 100 * cbind(reference = d$margins, attOnly = calcMargins(att),
+  both = calcMargins(both))
+round(marginPct, 2)
 
 # Percentage price increases for the two parties in the published simulation.
 deal <- counterfactual(ownership = d$ownerPost)
 parties <- match(c("ATT", "MCI"), d$product)
-data.frame(carrier = d$product[parties], published = c(4.86, 26.12),
+priceChangePct <- cbind(published = c(4.86, 26.12),
   attOnly = 100 * calcPriceDelta(simulate(att, deal))[parties],
   both = 100 * calcPriceDelta(simulate(both, deal))[parties])
+rownames(priceChangePct) <- d$product[parties]
+round(priceChangePct, 2)
 }
 \references{
 \insertAllCited{}

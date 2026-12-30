@@ -5,24 +5,24 @@
 \alias{archCoal}
 \title{Arch Coal, North Rochelle and the sale of Buckskin}
 \format{
-A data frame with 11 rows. \code{mine} identifies the mine.
+A data frame with 11 rows and 5 columns. \code{mine} identifies the mine.
 \code{ownerPre} and \code{ownerPost} identify its owners before and after
 both transfers. \code{quantities} gives 2003 production in millions of
 tons. \code{capacity} is annual loadout capacity in millions of tons.
 The \code{elasticities} attribute gives the two delivered demand estimates.
 }
 \source{
-\insertCite{degraba2009;textual}{antitrust},
-\href{https://spinup-000d1a-wp-offload-media.s3.amazonaws.com/faculty/wp-content/uploads/sites/8/2021/12/theantitrustrevolution-5th-ed_compress.pdf#page=116}{Table 3-1}.
+\insertCite{degraba2009;textual}{antitrust}, Table 3-1.
 \insertCite{gerking2000;textual}{antitrust},
 \href{https://wyofile.com/wp-content/uploads/2011/04/Gerking.StateReport.pdf#page=231}{section 7.3.b, pages 201-203}.
-\href{https://appliedantitrust.com/14_merger_litigation/cases_ftc/arch_coal/ddc/arch_coal_ddc_pi_order8_16_2004.pdf#page=22}{Court opinion on the two transfers}.
+\href{https://appliedantitrust.com/14_merger_litigation/cases_ftc/arch_coal/ddc/arch_coal_ddc_pi_order8_16_2004.pdf}{District court opinion}.
 }
 \usage{
 archCoal
 }
 \description{
-Arch acquires Triton's North Rochelle mine while Kiewit acquires Buckskin.
+The example simulates Arch's acquisition of Triton's North Rochelle mine
+alongside the transfer of Buckskin to Kiewit.
 How does the price response depend on whether utilities can switch into
 or out of buying Powder River Basin coal?
 }
@@ -40,10 +40,10 @@ purchases by existing customers and -2.23 when including the decision
 whether to buy from the basin. The attribute name \code{includingEntry}
 refers to utilities starting to buy basin coal. The mines are the
 same in both scenarios.
-Multiplying the sum of the printed semi-elasticities (-0.014 and -0.189)
-by the reported mean price (24.18) gives about -4.91, so this calculation
-does not reproduce the published -2.23. Both estimates cover a broader
-area and an earlier period than the mine data.
+Both estimates cover a broader area and an earlier period than the mine
+data. The reported -2.23 differs from the calculation using the printed
+semi-elasticities. See the
+\href{https://github.com/oligopod/antitrust/blob/master/data-raw/merger-evidence.R}{source note}.
 
 The model sets the initial delivered price to 100 and includes delivery
 in marginal cost. With no capacity constraint binding initially, each
@@ -51,10 +51,18 @@ firm's proportional margin equals its output share divided by the
 absolute demand elasticity. At -0.33, Peabody's implied margin is
 91 percent, leaving less than 9 of the 100 price units for marginal
 production and delivery costs. At -2.23 its margin is 13.5 percent.
-Assess whether these costs are plausible before using the predicted
-price increases of 2.73 and 0.23 percent, respectively.
+The predicted market price increases are 2.73 and 0.23 percent,
+respectively. The larger increase relies on the demand estimate that
+leaves Peabody little room for production and delivery costs.
 
-The example measures unilateral Cournot effects. The FTC case concerned coordination. The FTC \href{https://www.ftc.gov/sites/default/files/documents/cases/2005/06/050613ltrarchcoal.pdf}{closed its investigation} on June 13, 2005.
+The model measures how each firm changes its output independently under
+Cournot competition. The FTC argued that the transaction would make it
+easier for competing firms to coordinate production cuts. A federal
+court denied the FTC's request for a preliminary injunction in August
+2004. The parties received the ruling on August 13 and the public opinion
+was filed on August 16. The FTC
+\href{https://www.ftc.gov/sites/default/files/documents/cases/2005/06/050613ltrarchcoal.pdf}{closed its investigation}
+on June 13, 2005.
 }
 \examples{
 # Compare the same ownership changes under two demand assumptions.
@@ -62,13 +70,13 @@ coalEffects <- function(e) {
   result <- with(archCoal, antitrust::cournot(100, matrix(quantities),
     ownerPre = ownerPre, ownerPost = ownerPost, capacitiesPre = capacity,
     mktElast = e))
-  # Each owner's mines have the same proportional margin before the merger.
-  first <- !duplicated(archCoal$ownerPre)
-  data.frame(owner = archCoal$ownerPre[first],
-             marginPct = 100 * as.numeric(calcMargins(result, pre = TRUE))[first],
-             marketPriceChangePct = 100 * as.numeric(calcPriceDelta(result)))
+  peabody <- archCoal$ownerPre == "Peabody"
+  # All of Peabody's mines have the same premerger proportional margin.
+  margin <- as.numeric(calcMargins(result, pre = TRUE))[peabody][1]
+  c(demandElasticity = e, peabodyMarginPct = 100 * margin,
+    marketPriceChangePct = 100 * as.numeric(calcPriceDelta(result)))
 }
-lapply(attr(archCoal, "elasticities"), coalEffects)
+round(do.call(rbind, lapply(attr(archCoal, "elasticities"), coalEffects)), 2)
 }
 \references{
 \insertAllCited{}

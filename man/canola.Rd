@@ -23,19 +23,20 @@ canola
 }
 \description{
 Bunge and Viterra competed to crush canola seed into oil and meal in
-Western Canada. The study asks how much the merger would change the
-crush margin, the amount processors earn per tonne, under two capacity
-scenarios.
+Western Canada. From a baseline crush margin of CAD 80 per tonne, the
+model gives CAD 83.44 with 2023 capacity and CAD 88.07 with planned
+2025 capacity, matching the study to the cent. The crush margin is
+the value of oil and meal per tonne of seed less the cost of the seed.
 }
 \details{
 The Cournot model treats the crush margin as the price. The baseline
-margin of 80 dollars per tonne and the linear inverse demand intercept
-of 300 imply a market elasticity of -80/220. The study compares 2023
-capacity with planned capacity for 2025 and reports postmerger margins
-of 83.44 and 88.07 dollars per tonne. Both Viterra and Louis Dreyfus
-expand in the 2025 scenario. Actual output may differ.
-The example assumes each firm's marginal cost rises linearly from
-zero with its own output.
+margin of CAD 80 per tonne and the linear inverse demand intercept
+of CAD 300 imply a market elasticity of about -0.36. The example assumes
+each firm's marginal cost rises linearly from zero with its own output.
+Both Viterra and Louis Dreyfus expand in the planned 2025 scenario,
+and the two comparisons are conditional on their respective capacity plans.
+If the higher crush margin falls entirely on farm prices, as assumed by
+the study, farmers receive CAD 3.44 or CAD 8.07 less per tonne, respectively.
 
 Canada approved the acquisition subject to conditions on January 9, 2025
 (Order in Council P.C. 2025-0002). Transport Canada announced the decision
@@ -44,7 +45,7 @@ on January 14, 2025.
 \href{https://www.canada.ca/en/transport-canada/news/2025/01/government-of-canada-announces-approval-of-bunge-global-sas-acquisition-of-viterra-limited.html}{Transport Canada}.
 }
 \examples{
-sapply(split(canola, canola$scenario), function(d) {
+crushMarginCADPerTonne <- sapply(split(canola, canola$scenario), function(d) {
   price <- unique(d$prices)
   intercept <- unique(d$demandIntercept)
   marketElasticity <- -price / (intercept - price)
@@ -52,6 +53,7 @@ sapply(split(canola, canola$scenario), function(d) {
     mktElast = marketElasticity, ownerPre = ownerPre, ownerPost = ownerPost))
   unname(calcPrices(result, pre = FALSE))
 })
+round(crushMarginCADPerTonne, 2)
 }
 \references{
 \insertAllCited{}

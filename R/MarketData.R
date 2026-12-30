@@ -12,11 +12,13 @@
 #' calculated from prices and unit shares. The model treats each of the two
 #' residual categories as a separate firm.
 #'
-#' Under Logit, the share of departing Bud customers who choose Old Style
-#' exceeds the share of departing Old Style customers who choose Bud. The
-#' model predicts a larger percentage price increase for Bud. Compare
-#' fitted and supplied margins before interpreting the results. A single
-#' price coefficient may not fit all six margins.
+#' Under Logit, about 18 percent of the sales Bud loses from a small price
+#' increase divert to Old Style, compared with about 8 percent in the other
+#' direction. Common ownership lets Bud retain more of those lost sales.
+#' The model predicts price increases of 6.61 percent for Bud and 3.17
+#' percent for Old Style. The single price coefficient fits Bud's margin
+#' about 5 percentage points below the supplied value and Miller Lite's
+#' about 6 points above it.
 #'
 #' This hypothetical acquisition has no agency decision or decision date.
 #' The \href{https://oligopod.github.io/trade/articles/Reference.html}{trade tariff example}
@@ -40,12 +42,18 @@
 #' @examples
 #' fit <- with(beer, antitrust::calibrate("logit", "bertrand", prices = prices,
 #'   shares = shares, margins = margins, ownerPre = ownerPre, labels = product))
-#' cbind(supplied = beer$margins, fitted = calcMargins(fit))
+#' d <- diversion(fit)
+#' round(100 * c(budToOldStyle = d["BUD", "OLD STYLE"],
+#'               oldStyleToBud = d["OLD STYLE", "BUD"]), 2)
 #' result <- simulate(fit, counterfactual(ownership = beer$ownerPost))
-#' 100 * calcPriceDelta(result)
+#' data.frame(brand = beer$product,
+#'            suppliedMarginPct = round(100 * beer$margins, 2),
+#'            fittedMarginPct = round(100 * calcMargins(fit), 2),
+#'            priceChangePct = round(100 * calcPriceDelta(result), 2),
+#'            row.names = NULL)
 "beer"
 
-#' Procurement with one known supplier cost
+#' Bazaarvoice and PowerReviews procurement
 #'
 #' Bazaarvoice acquired PowerReviews in 2012. Both offered platforms that
 #' retailers used to collect and display customer ratings and reviews. The
@@ -56,35 +64,31 @@
 #' identify bidder 4 with other vendors (3 percent) and bidder 1 with an
 #' in-house build. Miller's rounded shares sum to 99 percent. The example
 #' uses the residual 29 percent for an in-house build, compared with 28
-#' percent in the article. Only Bazaarvoice's cost proxy is available.
-#' The second-score Logit model uses win
-#' frequencies and Bazaarvoice's dollar margin conditional on winning to
-#' infer the other bidders' margins. Bidder 2 also sets the utility
-#' normalization. Use dollar margins for \code{auction2nd} and proportional
-#' margins, \code{(prices - costs) / prices}, for \code{bertrand} and Nash
-#' bargaining. For bargaining, supply the buyer's bargaining power separately.
+#' percent in the article. The second-score Logit model uses win frequencies
+#' and Bazaarvoice's dollar margin to infer the other bidders' margins.
+#' Bazaarvoice's cost is the only available proxy and its utility sets the
+#' normalization. The Bertrand example uses proportional margins.
 #'
-#' The model raises a warning because bidder 1's fitted margin exceeds its
-#' payment, implying a negative marginal cost. Check that implication
-#' before relying on the predictions. In the auction model, common
-#' ownership raises the retailer's payment when either merging bidder wins,
-#' even though win probabilities stay fixed. The increases of about
-#' 16,541 dollars for Bazaarvoice and 20,851 dollars for PowerReviews
-#' differ from the illustrative increases reported on page 206 of
-#' Miller (2014).
+#' In the auction model, common ownership raises payments conditional on
+#' winning by about $16,541 for Bazaarvoice and $20,851 for PowerReviews.
+#' Win probabilities stay fixed. The increase for Bazaarvoice is 10.74
+#' percent of its original payment, well below the illustrative 42 percent
+#' in Miller (2014, p. 206).
 #'
-#' The second example uses the rounded values reported by Panhans and
-#' Taragin. Their Bertrand specification combines the two other options and
-#' uses a 34 percent margin for Bazaarvoice. It reports percentage price
-#' changes, while the auction reports dollars conditional on winning.
-#' Both calibrations imply a negative cost for one alternative. Treat
-#' their predictions as illustrations unless those costs can be justified.
+#' With the rounded Panhans and Taragin inputs, Bertrand prices rise by
+#' about $20,587 for Bazaarvoice and $29,314 for PowerReviews. Their setup
+#' combines in-house builds and other vendors and uses a 34 percent margin
+#' for Bazaarvoice, so the comparison changes both conduct and inputs.
+#' In each model a fitted markup exceeds the baseline payment for an
+#' alternative, implying a negative marginal cost and triggering a warning.
+#' In the Bertrand example, the combined alternative costs about -$9,017
+#' and its predicted price rises 24.15 percent. That cost calls the price
+#' prediction into question.
 #'
-#' In the Bertrand example the solver may report \code{termcd = 2}. The
-#' price updates became small before the solver met its residual tolerance.
-#' The final check compares each fitted dollar markup with the markup
-#' implied by its owner's total share under Logit pricing. A gap below
-#' one cent supports numerical accuracy even if a cost is implausible.
+#' The Bertrand example solves in thousands of dollars for numerical
+#' stability. Its final check compares each predicted dollar markup with
+#' the markup implied by its owner's total share under Logit pricing.
+#' The largest difference is less than one cent.
 #'
 #' In the Bazaarvoice case, a federal court found the completed acquisition
 #' unlawful on January 8, 2014. Its December 2, 2014 final judgment required
@@ -104,38 +108,43 @@
 #' \href{https://www.nathanhmiller.org/scoringauction.pdf#page=6}{p. 206},
 #' reports the alternatives, rounded shares and Bazaarvoice's payment and
 #' cost proxy. Other payments come from the earlier second-score Logit
-#' example (\code{data-raw/markets.R}). The share-weighted payment for
+#' example (\href{https://github.com/oligopod/antitrust/blob/master/data-raw/markets.R}{inputs}). The share-weighted payment for
 #' bidders 1 and 4 rounds to the combined 37,183 dollars in the comparison.
 #' The comparison is from \insertCite{panhans2022;textual}{antitrust},
 #' Section 5, Table 1. For the published study see \insertCite{panhans2023;textual}{antitrust}.
 #' @references \insertAllCited{}
-#' @seealso \code{\link{auction2nd.logit}}, \code{\link{bargaining.logit}}
+#' @seealso \code{\link{auction2nd.logit}}, \code{\link{calibrate}}
 #' @examples
-#' # Check the negative-cost warning against the implied costs.
+#' bidders <- c("In-house build", "Bazaarvoice", "PowerReviews", "Other vendors")
 #' auction_fit <- with(procurement, antitrust::calibrate("logit", "auction2nd",
 #'   prices = prices, shares = shares, margins = prices - costs,
-#'   ownerPre = ownerPre, labels = product, normIndex = 2))
-#' cbind(known = procurement$costs, implied = calcMC(auction_fit))
+#'   ownerPre = ownerPre, labels = bidders, normIndex = 2))
 #' result <- simulate(auction_fit, counterfactual(ownership = procurement$ownerPost))
-#' calcPriceDelta(result, levels = TRUE)
+#' data.frame(bidder = bidders, costProxyDollars = procurement$costs,
+#'            fittedCostDollars = round(calcMC(auction_fit)),
+#'            paymentChangeIfWonDollars = round(calcPriceDelta(result, levels = TRUE)),
+#'            changePct = round(100 * calcPriceDelta(result, levels = TRUE) / procurement$prices, 2),
+#'            row.names = NULL)
 #'
 #' # Panhans and Taragin (2022), Table 1. Use the reported rounded values.
-#' p <- c(154000, 84080, 37183)
+#' p <- c(154, 84.08, 37.183)  # Thousands of dollars
+#' alternatives <- c("Bazaarvoice", "PowerReviews", "Self/Other")
 #' b <- antitrust::calibrate("logit", "bertrand", prices = p, shares = c(.40, .28, .32),
-#'   margins = c(.34, NA, NA), ownerPre = 1:3,
-#'   labels = c("Bazaarvoice", "PowerReviews", "Self/Other"))
+#'   margins = c(.34, NA, NA), ownerPre = 1:3, labels = alternatives)
 #' owner <- c(1, 1, 3)
 #' merged <- simulate(b, counterfactual(ownership = owner))
 #' change <- calcPriceDelta(merged)
 #' cost <- calcMC(merged, pre = FALSE)
-#' cbind(cost, priceChangePct = 100 * change)
+#' data.frame(alternative = alternatives, fittedCostDollars = round(1000 * cost),
+#'            priceChangeDollars = round(1000 * p * change),
+#'            priceChangePct = round(100 * change, 2), row.names = NULL)
 #'
 #' # Dollar discrepancies in the postmerger Bertrand pricing equations.
 #' postShare <- calcShares(merged, pre = FALSE)
 #' ownerShare <- stats::ave(postShare, owner, FUN = sum)
 #' markup <- p * (1 + change) - cost
 #' implied <- -1 / (coef(b)$alpha * (1 - ownerShare))
-#' max(abs(markup - implied))
+#' c(maxMarkupGapDollars = signif(1000 * max(abs(markup - implied)), 3))
 "procurement"
 
 #' Philadelphia National Bank deposit market
@@ -145,47 +154,53 @@
 #' example uses 1960 data to estimate how the merger could affect the
 #' interest rates they paid depositors.
 #'
-#' The data list 39 banks in order of deposits. The merger assigns Girard
-#' Trust Corn Exchange Bank to Philadelphia National Bank. The attributes
-#' \code{acquirer} and \code{target} identify the banks' original holding
-#' companies. The \code{insideSize} attribute gives total deposits at the
-#' 39 banks in dollars.
+#' The extract lists 39 institutions by deposits, each with a distinct
+#' top holder (the highest entity in its ownership chain).
+#' The Supreme Court opinion describes 42 commercial banks headquartered
+#' in the four-county Philadelphia area. The \code{acquirer} and
+#' \code{target} attributes identify the merging banks' original top holders.
+#' The \code{insideSize} attribute gives the extract's total deposits in dollars.
 #'
-#' The example retains the historical assumption that the outside option
-#' accounts for 46.362 percent of the market. It uses all 39 accounting
-#' markdown ratios to fit a common deposit-rate coefficient under Logit
-#' demand and Bertrand competition for inputs. Compare the fitted and
-#' accounting markdowns for the two merging banks to assess the fit.
-#' A negative change in basis points means depositors receive a lower rate.
-#' The \dQuote{Deposit rates in the Philadelphia National Bank example}
-#' section of \code{vignette("Models", package = "antitrust")} compares
-#' these results with a BLP specification with supplied rate coefficients.
-#' The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
-#' varies the outside share and the appeal of the consolidated bank.
-#' The antitrustBayes guide uses an illustrative outside share of 1.5 percent
-#' and supplies the rate coefficient, so its forecasts use different assumptions.
+#' The Bertrand Logit example assumes a 46.362 percent outside share and
+#' fits one deposit-rate coefficient to all 39 accounting markdown ratios.
+#' A markdown is the marginal value of deposits to the bank less the rate
+#' paid to depositors, in rate points. The antitrustBayes guide uses an
+#' illustrative 1.5 percent outside share and a supplied rate coefficient.
+#'
+#' Estimated annual depositor loss is $2.816 million if the merged bank
+#' keeps both offers. With one offer, the loss is $11.858 million using
+#' the larger of the two demand intercepts and $2.404 million using pooled
+#' appeal. Pooling preserves the two offers' combined deposit demand at a
+#' common rate, holding other banks' rates fixed. Both one-offer scenarios
+#' use the higher inferred marginal value of deposits. The default offer
+#' pays more than either retained offer, yet the loss of variety outweighs
+#' the rate improvement. The data cannot establish how attractive the
+#' combined offer would be. The
+#' \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
+#' compares the appeal assumptions and varies the outside share.
 #'
 #' The Supreme Court ruled against the proposed merger on June 17, 1963. The
-#' district court entered final judgment on July 16, 1963. The parties had
-#' proposed consolidating under PNB's charter. The example models a single
-#' deposit rate at the consolidated bank as an alternative to keeping both rates.
+#' Court applied a structural presumption based on a combined share of at
+#' least 30 percent and a significant increase in concentration. The district
+#' court entered final judgment on July 16, 1963.
 #' \href{https://www.justice.gov/atr/legacy-antitrust-judgment-the-philadelphia-national-bank-et-al}{DOJ case},
 #' \href{https://tile.loc.gov/storage-services/service/ll/usrep/usrep374/usrep374321/usrep374321.pdf}{Supreme Court opinion}.
 #'
 #' @format A data frame with 39 rows and 6 columns.
 #' \describe{
 #'   \item{\code{bank}}{Bank name.}
-#'   \item{\code{ownerPre}}{Premerger top holder RSSD ID, stored as text.}
+#'   \item{\code{ownerPre}}{Premerger top-holder RSSD ID, the Federal Reserve's
+#'     unique institution identifier, stored as text.}
 #'   \item{\code{ownerPost}}{Postmerger holder ID under the proposed acquisition.}
 #'   \item{\code{prices}}{Annual deposit interest divided by total deposits, in percentage points.}
 #'   \item{\code{quantities}}{Total deposits in millions of dollars.}
-#'   \item{\code{margins}}{Operating input markdown divided by the deposit rate. This ratio can exceed one.}
+#'   \item{\code{margins}}{Accounting measure of the markdown divided by the
+#'     deposit rate. This ratio can exceed one.}
 #' }
 #' @source \insertCite{conduct;textual}{antitrust}, Philadelphia banking application.
-#' Philadelphia in 1960, event 1 in the mergerBayes replication data.
 #' For a public application see the
 #' \href{https://oligopod.github.io/antitrustBayes/articles/pnb-merger.html}{antitrustBayes PNB guide}.
-#' See \code{data-raw/pnb.R} in the source repository for the extraction.
+#' The \href{https://github.com/oligopod/antitrust/blob/master/data-raw/pnb.R}{extraction script} records the data revision.
 #' @references \insertAllCited{}
 #' @seealso \code{\link{calibrate}}, \code{\link{calcMargins}}, \code{\link{calcPriceDelta}}
 #' @examples
@@ -196,16 +211,23 @@
 #'   insideSize = attr(pnb, "insideSize")))
 #' deal <- simulate(banks, counterfactual(ownership = pnb$ownerPost))
 #' parties <- pnb$ownerPre %in% c(attr(pnb, "acquirer"), attr(pnb, "target"))
-#' # Rates are in percentage points. Multiply a level change by 100 to get basis points.
-#' data.frame(bank = pnb$bank[parties], accounting = pnb$margins[parties],
-#'   fitted = calcMargins(banks, level = FALSE)[parties],
-#'   rateChangeBp = 100 * calcPriceDelta(deal, levels = TRUE)[parties],
+#' data.frame(bank = pnb$bank[parties], accountingRatio = round(pnb$margins[parties], 2),
+#'   fittedRatio = round(calcMargins(banks, level = FALSE)[parties], 2),
+#'   rateChangeBp = round(100 * calcPriceDelta(deal, levels = TRUE)[parties], 2),
+#'   retainedRatePct = round(calcPrices(deal, pre = FALSE)[parties], 3),
 #'   row.names = NULL)
-#' # One bank quotes one rate to depositors. Compare with the two retained rates.
-#' integrated <- simulate(banks, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
-#' rates <- calcPrices(integrated, pre = FALSE)
-#' replacement <- setdiff(names(rates), pnb$bank)
-#' c(calcPrices(deal, pre = FALSE)[parties], rates[replacement])
-#' # Annual depositor harm in millions of dollars. Rates are in percentage points.
-#' c(two_offers = CV(deal), one_offer = CV(integrated)) / 100 / 1e6
+#'
+#' default <- simulate(banks, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
+#' intercepts <- coef(banks)$meanval[parties]
+#' pooledAppeal <- log(sum(exp(intercepts)))
+#' pooled <- simulate(banks, counterfactual(ownership = pnb$ownerPost,
+#'   combine = list(meanval = pooledAppeal)))
+#' oneRate <- function(fit) {
+#'   rates <- calcPrices(fit, pre = FALSE)
+#'   unname(rates[setdiff(names(rates), pnb$bank)])
+#' }
+#' # Convert rate points to fractions and dollars to millions.
+#' data.frame(offer = c("Two rates", "One rate, default appeal", "One rate, pooled appeal"),
+#'            singleRatePct = round(c(NA, oneRate(default), oneRate(pooled)), 3),
+#'            annualLossMillionUSD = round(c(CV(deal), CV(default), CV(pooled)) / 1e8, 3))
 "pnb"

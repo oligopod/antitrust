@@ -9,7 +9,8 @@ Four carrier-route rows. \code{route} identifies Boston to
 Orlando (BOS-MCO) or Las Vegas (BOS-LAS). \code{carrier} names the airline.
 \code{shares} and \code{guppi} are the plaintiffs' passenger fractions
 (2021 Q3 through 2022 Q2) and proportional GUPPIs from the separate
-pricing pressure table. \code{fare} is the DOT average fare in dollars
+pricing pressure table. \code{fare} is the US Department of Transportation
+(DOT) average fare in dollars
 for \code{quarter} (2022 Q2 for BOS-MCO and 2022 Q1 for BOS-LAS).
 These rows report both carriers' fares. \code{fareQuarterShare} is the
 corresponding DOT quarterly passenger fraction.
@@ -28,22 +29,26 @@ jetBlueSpirit
 JetBlue proposed to acquire Spirit, an ultra-low-cost carrier. Both
 airlines flew from Boston to Orlando and Las Vegas. If Spirit raised its
 fares, some passengers might switch to higher-priced JetBlue tickets.
-After the merger, the same firm would earn revenue from either ticket.
+Transferring the margins inferred on the Orlando route predicts gross
+pricing pressure of 35.19 percent for Spirit on the Las Vegas route,
+6.59 percentage points above the plaintiffs' 28.60 percent.
 }
 \details{
 The example uses the gross upward pricing pressure indices (GUPPIs) for
 Boston to Orlando to infer each airline's margin. It then applies those
 margins to Boston to Las Vegas and compares the predicted GUPPIs with
-the reported values. A GUPPI multiplies diversion by the rival's dollar
-margin and divides by the carrier's own baseline fare. It measures gross
+the reported values. A GUPPI multiplies diversion to the merger partner
+by that partner's dollar margin and divides by the carrier's own baseline
+fare. Diversion is the share of lost passengers who choose the partner
+after a fare increase. A GUPPI measures gross
 pricing pressure before efficiencies or equilibrium repricing.
 
 The calculation assumes that all passengers who switch choose another
 carrier in proportion to passenger shares. The denominator includes
 passengers on other airlines. Quarterly fares for each airport pair
 approximate fares in the trial markets and may include connecting
-flights. Transferring the Orlando margin fractions predicts 35.19 percent
-for Spirit in Las Vegas, 6.59 percentage points above the reported screen.
+flights. The transfer holds each carrier's margin fixed as a fraction of
+fare, so its dollar margin changes with the route's fare.
 The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/jetblue.md}{independent check}
 varies the share period and the choice of dollar or proportional margins.
 
@@ -63,8 +68,11 @@ vegas <- subset(jetBlueSpirit, route == "BOS-LAS")
 stopifnot(identical(orlando$carrier, vegas$carrier))
 # Each carrier's GUPPI identifies its rival's margin. Reverse the pair back to carrier order.
 margins <- rev(orlando$guppi / pressure(orlando, c(1, 1)))
-data.frame(carrier = vegas$carrier, margins,
-           predicted = pressure(vegas, margins), reported = vegas$guppi)
+predicted <- pressure(vegas, margins)
+data.frame(carrier = vegas$carrier, orlandoMarginPct = round(100 * margins, 2),
+  predictedGuppiPct = round(100 * predicted, 2),
+  reportedGuppiPct = round(100 * vegas$guppi, 2),
+  gapPP = round(100 * (predicted - vegas$guppi), 2))
 }
 \references{
 \insertAllCited{}

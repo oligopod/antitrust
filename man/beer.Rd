@@ -38,11 +38,13 @@ small differences between the reported revenue shares and those
 calculated from prices and unit shares. The model treats each of the two
 residual categories as a separate firm.
 
-Under Logit, the share of departing Bud customers who choose Old Style
-exceeds the share of departing Old Style customers who choose Bud. The
-model predicts a larger percentage price increase for Bud. Compare
-fitted and supplied margins before interpreting the results. A single
-price coefficient may not fit all six margins.
+Under Logit, about 18 percent of the sales Bud loses from a small price
+increase divert to Old Style, compared with about 8 percent in the other
+direction. Common ownership lets Bud retain more of those lost sales.
+The model predicts price increases of 6.61 percent for Bud and 3.17
+percent for Old Style. The single price coefficient fits Bud's margin
+about 5 percentage points below the supplied value and Miller Lite's
+about 6 points above it.
 
 This hypothetical acquisition has no agency decision or decision date.
 The \href{https://oligopod.github.io/trade/articles/Reference.html}{trade tariff example}
@@ -51,9 +53,15 @@ uses the same beer data to study a different policy.
 \examples{
 fit <- with(beer, antitrust::calibrate("logit", "bertrand", prices = prices,
   shares = shares, margins = margins, ownerPre = ownerPre, labels = product))
-cbind(supplied = beer$margins, fitted = calcMargins(fit))
+d <- diversion(fit)
+round(100 * c(budToOldStyle = d["BUD", "OLD STYLE"],
+              oldStyleToBud = d["OLD STYLE", "BUD"]), 2)
 result <- simulate(fit, counterfactual(ownership = beer$ownerPost))
-100 * calcPriceDelta(result)
+data.frame(brand = beer$product,
+           suppliedMarginPct = round(100 * beer$margins, 2),
+           fittedMarginPct = round(100 * calcMargins(fit), 2),
+           priceChangePct = round(100 * calcPriceDelta(result), 2),
+           row.names = NULL)
 }
 \references{
 \insertAllCited{}

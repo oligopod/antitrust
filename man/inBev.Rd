@@ -5,7 +5,7 @@
 \alias{inBev}
 \title{InBev and Anheuser-Busch in Buffalo-Rochester}
 \format{
-A data frame with 23 rows. \code{brand} names the beer.
+A data frame with 23 rows and 7 columns. \code{brand} names the beer.
 \code{ownerPre} and \code{ownerPost} identify its brewer before and after
 the proposed combination without divestiture. \code{shares} and
 \code{margins} are pre-merger fractions. \code{prices} are implied
@@ -25,11 +25,12 @@ How would beer prices change if InBev retained Labatt USA when it bought
 Anheuser-Busch? \insertCite{romeo2012;textual}{antitrust} simulated this merger with mixed Logit
 demand. The example fits a simple Logit model to the reported brands
 and compares the predicted price changes.
-The DOJ announced the Labatt USA divestiture on November 14, 2008. The \href{https://www.justice.gov/atr/case-document/file/499376/dl}{final judgment} was filed on August 11, 2009.
+The DOJ announced the Labatt USA divestiture on November 14, 2008.
+The \href{https://www.justice.gov/atr/case-document/file/499376/dl}{final judgment}
+was filed on August 11, 2009.
 }
 \details{
-Use the six brewers in Table 5, keeping Miller and Coors separate as
-listed there. The 23 published brands account for 29.57 percent of the
+The example keeps Miller and Coors separate, as in Table 5. The 23 published brands account for 29.57 percent of the
 market in the combined Buffalo-Rochester grocery scanner data. The
 denominator includes the outside option, so these shares cannot be
 compared directly with within-beer shares for either city alone.
@@ -48,17 +49,22 @@ index. This normalization determines the units of the index. The implied
 relative prices depend on the Logit restriction. No dollar prices are
 observed here. Changing the common scale leaves percentage effects intact.
 
-The example holds marginal costs fixed. The paper used 163 products and
-richer substitution patterns. Its simulated price changes serve only as
-a comparison and never enter the fit.
+With marginal costs held fixed, the two Labatt brands have the largest
+price increases among the merging brands in both simulations. The simple
+Logit example predicts increases of 5.34 and 4.64 percent for Labatt's and
+Labatt's Light, compared with 3.48 and 3.46 percent in the paper. The paper
+uses 163 products and richer substitution patterns, so both substitution
+and product coverage can contribute to the gap. Only the paper's
+premerger shares and margins enter the fit.
 }
 \examples{
 d <- inBev
 fit <- with(d, antitrust::calibrate("logit", "bertrand", prices = prices,
   shares = shares, margins = margins, ownerPre = ownerPre, labels = brand))
 result <- simulate(fit, counterfactual(ownership = d$ownerPost))
-changes <- data.frame(brand = d$brand, logit = 100 * calcPriceDelta(result),
-                      paper = 100 * d$paperChange)
+changes <- data.frame(brand = d$brand,
+                      simpleLogitChangePct = round(100 * calcPriceDelta(result), 2),
+                      paperChangePct = round(100 * d$paperChange, 2))
 changes[d$ownerPost == "InBev", ]
 }
 \references{

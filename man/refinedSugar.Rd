@@ -14,7 +14,7 @@ DC, DE, KY, MD, MS, VA and WV.
 Dov Rothman (2022), United States v. United States Sugar Corporation,
 trial exhibit, slide 7 (map) and slide 12 (Rothman Reply Report,
 Tables 3 and 14). See also the district court's findings of fact,
-paragraph 91. For the auction model see \insertCite{miller2014;textual}{antitrust}.
+paragraphs 91 and 94. For the auction model see \insertCite{miller2014;textual}{antitrust}.
 \url{https://www.justice.gov/atr/media/1259126/dl}
 }
 \usage{
@@ -23,8 +23,10 @@ refinedSugar
 \description{
 US Sugar agreed to acquire Imperial Sugar, a rival supplier of refined
 sugar. Because United Sugars marketed US Sugar's output, the example
-combines United and Imperial in the bidding model. The choice of
-geographic market affects how often they compete for the same orders.
+combines United and Imperial in the bidding model. With the government's
+narrower Georgia Plus shares, the model predicts United's winning
+payment would rise by USD 1.83, compared with USD 1.36 using the
+broader Southeast shares.
 }
 \details{
 The example pools imports, rescales the rounded shipment shares to sum
@@ -41,8 +43,10 @@ doubling that markup raises the predicted increase in United's winning
 payment from 1.83 to 3.67 dollars. Doubling the common starting payment
 alone leaves the dollar change unchanged.
 
-A federal court declined to block the acquisition on September 23, 2022. The
-Third Circuit affirmed on July 13, 2023.
+A federal court declined to block the acquisition on September 23, 2022.
+The district court rejected both proposed markets as too narrow because
+customers also sourced refined sugar from outside those areas (finding 94).
+The Third Circuit affirmed on July 13, 2023.
 \href{https://www.justice.gov/atr/case/us-v-united-states-sugars-co-et-al}{DOJ case},
 \href{https://www2.ca3.uscourts.gov/opinarch/222806p.pdf}{Appeals opinion}.
 }
@@ -58,13 +62,14 @@ payment_changes <- function(shipments, markup = 10, payment = 100) {
   calcPriceDelta(merger, levels = TRUE)[match(c("United", "Imperial"), d$product)]
 }
 # Dollar change in the winning payment under each geographic definition.
-data.frame(supplier = c("United", "Imperial"),
-           narrow = payment_changes(refinedSugar$narrow),
-           broad = payment_changes(refinedSugar$broad), row.names = NULL)
+paymentChangeUSD <- cbind(georgiaPlus = payment_changes(refinedSugar$narrow),
+  southeast = payment_changes(refinedSugar$broad))
+round(paymentChangeUSD, 2)
 # Change one dollar assumption at a time in the narrower market.
-cbind(base = payment_changes(refinedSugar$narrow),
-      doubleMarkup = payment_changes(refinedSugar$narrow, markup = 20),
-      doublePayment = payment_changes(refinedSugar$narrow, payment = 200))
+sensitivityUSD <- cbind(base = paymentChangeUSD[, "georgiaPlus"],
+  doubleMarkup = payment_changes(refinedSugar$narrow, markup = 20),
+  doublePayment = payment_changes(refinedSugar$narrow, payment = 200))
+round(sensitivityUSD, 2)
 }
 \references{
 \insertAllCited{}

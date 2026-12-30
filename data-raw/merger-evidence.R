@@ -46,6 +46,9 @@ archCoal$ownerPost <- archCoal$ownerPre
 archCoal$ownerPost[archCoal$mine == "North Rochelle"] <- "Arch"
 archCoal$ownerPost[archCoal$mine == "Buckskin"] <- "Kiewit"
 # Gerking et al. (2000), section 7.3, existing buyers and market area.
+# The reported inclusive elasticity is -2.23. Multiplying the sum of the
+# printed semi-elasticities (-0.014 and -0.189) by the reported mean price
+# (24.18) instead gives about -4.91. Keep the published estimate in the data.
 attr(archCoal, "elasticities") <- c(existingBuyers = -.33, includingEntry = -2.23)
 
 save(inBev, file = "data/inBev.rda", version = 2)

@@ -8,19 +8,20 @@
 A data frame with 39 rows and 6 columns.
 \describe{
   \item{\code{bank}}{Bank name.}
-  \item{\code{ownerPre}}{Premerger top holder RSSD ID, stored as text.}
+  \item{\code{ownerPre}}{Premerger top-holder RSSD ID, the Federal Reserve's
+    unique institution identifier, stored as text.}
   \item{\code{ownerPost}}{Postmerger holder ID under the proposed acquisition.}
   \item{\code{prices}}{Annual deposit interest divided by total deposits, in percentage points.}
   \item{\code{quantities}}{Total deposits in millions of dollars.}
-  \item{\code{margins}}{Operating input markdown divided by the deposit rate. This ratio can exceed one.}
+  \item{\code{margins}}{Accounting measure of the markdown divided by the
+    deposit rate. This ratio can exceed one.}
 }
 }
 \source{
 \insertCite{conduct;textual}{antitrust}, Philadelphia banking application.
-Philadelphia in 1960, event 1 in the mergerBayes replication data.
 For a public application see the
 \href{https://oligopod.github.io/antitrustBayes/articles/pnb-merger.html}{antitrustBayes PNB guide}.
-See \code{data-raw/pnb.R} in the source repository for the extraction.
+The \href{https://github.com/oligopod/antitrust/blob/master/data-raw/pnb.R}{extraction script} records the data revision.
 }
 \usage{
 pnb
@@ -32,30 +33,35 @@ example uses 1960 data to estimate how the merger could affect the
 interest rates they paid depositors.
 }
 \details{
-The data list 39 banks in order of deposits. The merger assigns Girard
-Trust Corn Exchange Bank to Philadelphia National Bank. The attributes
-\code{acquirer} and \code{target} identify the banks' original holding
-companies. The \code{insideSize} attribute gives total deposits at the
-39 banks in dollars.
+The extract lists 39 institutions by deposits, each with a distinct
+top holder (the highest entity in its ownership chain).
+The Supreme Court opinion describes 42 commercial banks headquartered
+in the four-county Philadelphia area. The \code{acquirer} and
+\code{target} attributes identify the merging banks' original top holders.
+The \code{insideSize} attribute gives the extract's total deposits in dollars.
 
-The example retains the historical assumption that the outside option
-accounts for 46.362 percent of the market. It uses all 39 accounting
-markdown ratios to fit a common deposit-rate coefficient under Logit
-demand and Bertrand competition for inputs. Compare the fitted and
-accounting markdowns for the two merging banks to assess the fit.
-A negative change in basis points means depositors receive a lower rate.
-The \dQuote{Deposit rates in the Philadelphia National Bank example}
-section of \code{vignette("Models", package = "antitrust")} compares
-these results with a BLP specification with supplied rate coefficients.
-The \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
-varies the outside share and the appeal of the consolidated bank.
-The antitrustBayes guide uses an illustrative outside share of 1.5 percent
-and supplies the rate coefficient, so its forecasts use different assumptions.
+The Bertrand Logit example assumes a 46.362 percent outside share and
+fits one deposit-rate coefficient to all 39 accounting markdown ratios.
+A markdown is the marginal value of deposits to the bank less the rate
+paid to depositors, in rate points. The antitrustBayes guide uses an
+illustrative 1.5 percent outside share and a supplied rate coefficient.
+
+Estimated annual depositor loss is $2.816 million if the merged bank
+keeps both offers. With one offer, the loss is $11.858 million using
+the larger of the two demand intercepts and $2.404 million using pooled
+appeal. Pooling preserves the two offers' combined deposit demand at a
+common rate, holding other banks' rates fixed. Both one-offer scenarios
+use the higher inferred marginal value of deposits. The default offer
+pays more than either retained offer, yet the loss of variety outweighs
+the rate improvement. The data cannot establish how attractive the
+combined offer would be. The
+\href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/pnb.md}{independent check}
+compares the appeal assumptions and varies the outside share.
 
 The Supreme Court ruled against the proposed merger on June 17, 1963. The
-district court entered final judgment on July 16, 1963. The parties had
-proposed consolidating under PNB's charter. The example models a single
-deposit rate at the consolidated bank as an alternative to keeping both rates.
+Court applied a structural presumption based on a combined share of at
+least 30 percent and a significant increase in concentration. The district
+court entered final judgment on July 16, 1963.
 \href{https://www.justice.gov/atr/legacy-antitrust-judgment-the-philadelphia-national-bank-et-al}{DOJ case},
 \href{https://tile.loc.gov/storage-services/service/ll/usrep/usrep374/usrep374321/usrep374321.pdf}{Supreme Court opinion}.
 }
@@ -67,18 +73,25 @@ banks <- with(pnb, antitrust::calibrate("logit", "bertrand", prices = prices,
   insideSize = attr(pnb, "insideSize")))
 deal <- simulate(banks, counterfactual(ownership = pnb$ownerPost))
 parties <- pnb$ownerPre \%in\% c(attr(pnb, "acquirer"), attr(pnb, "target"))
-# Rates are in percentage points. Multiply a level change by 100 to get basis points.
-data.frame(bank = pnb$bank[parties], accounting = pnb$margins[parties],
-  fitted = calcMargins(banks, level = FALSE)[parties],
-  rateChangeBp = 100 * calcPriceDelta(deal, levels = TRUE)[parties],
+data.frame(bank = pnb$bank[parties], accountingRatio = round(pnb$margins[parties], 2),
+  fittedRatio = round(calcMargins(banks, level = FALSE)[parties], 2),
+  rateChangeBp = round(100 * calcPriceDelta(deal, levels = TRUE)[parties], 2),
+  retainedRatePct = round(calcPrices(deal, pre = FALSE)[parties], 3),
   row.names = NULL)
-# One bank quotes one rate to depositors. Compare with the two retained rates.
-integrated <- simulate(banks, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
-rates <- calcPrices(integrated, pre = FALSE)
-replacement <- setdiff(names(rates), pnb$bank)
-c(calcPrices(deal, pre = FALSE)[parties], rates[replacement])
-# Annual depositor harm in millions of dollars. Rates are in percentage points.
-c(two_offers = CV(deal), one_offer = CV(integrated)) / 100 / 1e6
+
+default <- simulate(banks, counterfactual(ownership = pnb$ownerPost, combine = TRUE))
+intercepts <- coef(banks)$meanval[parties]
+pooledAppeal <- log(sum(exp(intercepts)))
+pooled <- simulate(banks, counterfactual(ownership = pnb$ownerPost,
+  combine = list(meanval = pooledAppeal)))
+oneRate <- function(fit) {
+  rates <- calcPrices(fit, pre = FALSE)
+  unname(rates[setdiff(names(rates), pnb$bank)])
+}
+# Convert rate points to fractions and dollars to millions.
+data.frame(offer = c("Two rates", "One rate, default appeal", "One rate, pooled appeal"),
+           singleRatePct = round(c(NA, oneRate(default), oneRate(pooled)), 3),
+           annualLossMillionUSD = round(c(CV(deal), CV(default), CV(pooled)) / 1e8, 3))
 }
 \references{
 \insertAllCited{}

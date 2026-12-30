@@ -23,8 +23,9 @@ suppliers of private-label cereals.
 }
 \details{
 The FTC's public complaint withholds individual firms' shares but gives
-lower bounds for the postmerger Herfindahl-Hirschman Index (HHI) and the
-increase in HHI. The example tests two hypothetical sets of shares for
+strict lower bounds. The postmerger Herfindahl-Hirschman Index (HHI)
+exceeds 5,000 and the increase exceeds 2,000 HHI points. The example
+tests two hypothetical sets of shares for
 TreeHouse, Post, Gilster-Mary Lee and a fourth competitor, in that
 order. Only the first set satisfies both bounds. The bounds alone cannot
 identify the actual shares or the merger's price effects.
@@ -34,12 +35,15 @@ abandoned the deal. The FTC dismissed its complaint on January 16, 2020.
 \href{https://www.ftc.gov/legal-library/browse/cases-proceedings/191-0128-post-holdings-inc-matter}{FTC case}.
 }
 \examples{
-screen <- function(s) {
+checkBounds <- function(s) {
+  pre <- HHI(s)
   post <- HHI(s, c(1, 1, 2, 3))
-  with(cerealBounds, post > postHHI && post - HHI(s) > deltaHHI)
+  increase <- post - pre
+  data.frame(postHHI = post, increaseHHI = increase,
+    satisfiesBounds = with(cerealBounds, post > postHHI && increase > deltaHHI))
 }
-screen(c(.45, .30, .15, .10))
-screen(c(.32, .28, .23, .17))
+rbind(first = checkBounds(c(.45, .30, .15, .10)),
+      second = checkBounds(c(.32, .28, .23, .17)))
 }
 \references{
 \insertAllCited{}

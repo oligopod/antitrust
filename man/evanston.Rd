@@ -8,10 +8,13 @@
 An eight-row data frame. \code{product} identifies each option. \code{ownerPre} and \code{ownerPost} identify its owners.
 \code{shares} are the 1999 shares reported by Evanston Northwestern.
 The \code{priceEffects} attribute contains fractional price effects for all
-patients relative to Chicago PMSA hospitals under six case-mix adjustments.
-The table label \code{APDRGSOI} refers to All Patient Refined
-Diagnosis Related Groups and severity of illness. DRG denotes a
-diagnosis-related group. LOS adds an adjustment for length of stay.
+patients relative to the study's Chicago Primary Metropolitan Statistical
+Area (PMSA) control group under six case-mix adjustments.
+The label \code{APDRGSOI} (\code{APRDRGSOI} in the paper) refers to All Patient Refined Diagnosis
+Related Groups and severity of illness. \code{DRG} uses diagnosis-related
+group indicators. \code{Weights} uses Medicare's estimates of treatment
+costs for each diagnosis-related group relative to the average case.
+The suffix \code{LOS} adds an adjustment for length of stay.
 }
 \source{
 FTC (2005), Evanston Northwestern Healthcare, Docket 9315, Initial Decision, finding 325.
@@ -24,18 +27,18 @@ evanston
 In 2000, Evanston Northwestern Healthcare acquired Highland Park
 Hospital on Chicago's North Shore. Before the merger, health insurers
 could negotiate separately with Highland Park. The retrospective study
-estimates how negotiated rates changed after the acquisition.
+estimates price increases of 14.2 to 16.8 percent for the merged system
+relative to other Chicago-area hospitals, depending on how it adjusts
+for differences in the patients treated.
 }
 \details{
 The shares cover one proposed geographic market, the hospital system's
 combined core service area. The \code{Evanston} row includes Evanston
-and Glenbrook hospitals. Grouping downtown teaching hospitals and
-other hospitals into categories affects the level of the concentration
-index.
-
-The example reports the change in concentration alongside six named
-retrospective price estimates for the hospital system. Shares alone
-cannot identify negotiated prices or insurers' bargaining weights.
+and Glenbrook hospitals. The merger increases the
+Herfindahl-Hirschman Index (HHI) by 968 points in this area. Grouping
+downtown teaching hospitals and other hospitals into categories
+overstates the level of the index. The study estimates price effects
+separately using hospital data.
 
 The FTC found the acquisition unlawful on August 2, 2007. Its final order of
 April 24, 2008 required separate negotiating teams for the hospitals.
@@ -44,8 +47,10 @@ April 24, 2008 required separate negotiating teams for the hospitals.
 \examples{
 before <- with(evanston, HHI(shares, ownerPre))
 after <- with(evanston, HHI(shares, ownerPost))
-c(before = before, after = after, change = after - before)
-100 * attr(evanston, "priceEffects")
+hhiPoints <- c(before = before, after = after, change = after - before)
+hhiPoints
+retrospectivePricePct <- 100 * attr(evanston, "priceEffects")
+round(retrospectivePricePct, 1)
 }
 \references{
 \insertAllCited{}

@@ -5,8 +5,8 @@
 \alias{altriaJuul}
 \title{Altria's exit and minority investment in JUUL}
 \format{
-Six rows with \code{firm}, \code{shares} (unit fractions for
-cartridges, pods and disposables from October 2017 through September
+Six rows with \code{firm}, \code{shares} (fractions of total units
+sold across cartridges, pods and disposables from October 2017 through September
 2018), and \code{afterExit} (the brief's projected fractions after
 proportional reallocation, missing for Altria).
 }
@@ -21,14 +21,17 @@ altriaJuul
 \description{
 Altria stopped selling closed-system e-cigarettes and acquired a 35
 percent stake in JUUL Labs (JLI). The FTC challenged the arrangement.
-The example isolates two effects on consumers by simulating the minority
-investment and Altria's exit separately.
+The illustrative simulation isolates the two effects. The minority
+investment costs consumers about 0.0076 units per potential buyer,
+compared with 0.0372 for exit alone, where one unit equals the common
+initial product price.
 }
 \details{
 The six reported shares sum to 0.959. The concentration calculation
 reallocates Altria's sales in proportion to the remaining firms' shares
 and omits the unreported fringe's contribution to the
-Herfindahl-Hirschman Index (HHI).
+Herfindahl-Hirschman Index (HHI). This gives an increase of about
+652 HHI points, matching the FTC brief's calculation.
 
 The reported equity stake is 35 percent. The illustrative Logit model
 treats the unreported share as a single product and assumes equal prices
@@ -39,14 +42,14 @@ Altria's profits.
 
 Each row of \code{stake} identifies the firm setting a price. Each
 column identifies the product whose profit enters that decision.
-Only Altria puts weight on the other firm's profit.
+Only Altria puts weight on the other firm's profit. The 0.65 weight
+scales JLI's own profit without changing its own-price optimum.
 
-Positive compensating variation means consumers lose. One unit is
-the common initial product price. Per potential buyer, the stake
-alone costs about 0.0076 units and exit alone costs about 0.0372.
-Both scenarios start from the same baseline, so adding the losses
-would not measure their joint effect. Reproducing the expert's annual
-dollar loss would also require actual prices and market size.
+Positive compensating variation is the amount each potential buyer
+would need to offset the loss. The two simulations use a common
+baseline. Estimating their joint effect requires a counterfactual with
+both changes. Reproducing the expert's annual dollar loss would require
+actual prices and market size.
 
 On June 30, 2023, after Altria relinquished its stake, the FTC vacated the
 administrative law judge's initial decision and dismissed the complaint.
@@ -56,8 +59,11 @@ administrative law judge's initial decision and dismissed the complaint.
 d <- altriaJuul
 s <- d$shares
 reallocated <- s[-1] / (1 - s[1])
-cbind(reallocated, reported = d$afterExit[-1])
-HHI(reallocated) - HHI(s) # Compare with 652 points in Figure 1
+sharePct <- 100 * cbind(reallocated, reported = d$afterExit[-1])
+rownames(sharePct) <- d$firm[-1]
+round(sharePct, 1)
+changeHHIPoints <- HHI(reallocated) - HHI(s)
+c(increaseHHIPoints = round(changeHHIPoints))
 firms <- c(d$firm, "Other")
 inside <- c(s, 1 - sum(s)) * 0.8
 # Invert Logit shares: mean utility at zero price equals log(inside / outside) minus alpha * price.
@@ -70,7 +76,8 @@ stake["Altria", "JLI"] <- 0.35
 stake["JLI", "JLI"] <- 0.65
 minority <- simulate(fit, counterfactual(ownership = stake))
 withdrawal <- simulate(fit, counterfactual(exit = "Altria"))
-c(stakeOnly = CV(minority), exitOnly = CV(withdrawal))
+lossPerPotentialBuyer <- c(stakeOnly = CV(minority), exitOnly = CV(withdrawal))
+round(lossPerPotentialBuyer, 4)
 }
 \references{
 \insertAllCited{}

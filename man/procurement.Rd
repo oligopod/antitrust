@@ -3,7 +3,7 @@
 \docType{data}
 \name{procurement}
 \alias{procurement}
-\title{Procurement with one known supplier cost}
+\title{Bazaarvoice and PowerReviews procurement}
 \format{
 A data frame with 4 rows and 6 columns.
 \describe{
@@ -20,7 +20,7 @@ A data frame with 4 rows and 6 columns.
 \href{https://www.nathanhmiller.org/scoringauction.pdf#page=6}{p. 206},
 reports the alternatives, rounded shares and Bazaarvoice's payment and
 cost proxy. Other payments come from the earlier second-score Logit
-example (\code{data-raw/markets.R}). The share-weighted payment for
+example (\href{https://github.com/oligopod/antitrust/blob/master/data-raw/markets.R}{inputs}). The share-weighted payment for
 bidders 1 and 4 rounds to the combined 37,183 dollars in the comparison.
 The comparison is from \insertCite{panhans2022;textual}{antitrust},
 Section 5, Table 1. For the published study see \insertCite{panhans2023;textual}{antitrust}.
@@ -39,35 +39,31 @@ Bidders 2 and 3 represent Bazaarvoice and PowerReviews. The shares
 identify bidder 4 with other vendors (3 percent) and bidder 1 with an
 in-house build. Miller's rounded shares sum to 99 percent. The example
 uses the residual 29 percent for an in-house build, compared with 28
-percent in the article. Only Bazaarvoice's cost proxy is available.
-The second-score Logit model uses win
-frequencies and Bazaarvoice's dollar margin conditional on winning to
-infer the other bidders' margins. Bidder 2 also sets the utility
-normalization. Use dollar margins for \code{auction2nd} and proportional
-margins, \code{(prices - costs) / prices}, for \code{bertrand} and Nash
-bargaining. For bargaining, supply the buyer's bargaining power separately.
+percent in the article. The second-score Logit model uses win frequencies
+and Bazaarvoice's dollar margin to infer the other bidders' margins.
+Bazaarvoice's cost is the only available proxy and its utility sets the
+normalization. The Bertrand example uses proportional margins.
 
-The model raises a warning because bidder 1's fitted margin exceeds its
-payment, implying a negative marginal cost. Check that implication
-before relying on the predictions. In the auction model, common
-ownership raises the retailer's payment when either merging bidder wins,
-even though win probabilities stay fixed. The increases of about
-16,541 dollars for Bazaarvoice and 20,851 dollars for PowerReviews
-differ from the illustrative increases reported on page 206 of
-Miller (2014).
+In the auction model, common ownership raises payments conditional on
+winning by about $16,541 for Bazaarvoice and $20,851 for PowerReviews.
+Win probabilities stay fixed. The increase for Bazaarvoice is 10.74
+percent of its original payment, well below the illustrative 42 percent
+in Miller (2014, p. 206).
 
-The second example uses the rounded values reported by Panhans and
-Taragin. Their Bertrand specification combines the two other options and
-uses a 34 percent margin for Bazaarvoice. It reports percentage price
-changes, while the auction reports dollars conditional on winning.
-Both calibrations imply a negative cost for one alternative. Treat
-their predictions as illustrations unless those costs can be justified.
+With the rounded Panhans and Taragin inputs, Bertrand prices rise by
+about $20,587 for Bazaarvoice and $29,314 for PowerReviews. Their setup
+combines in-house builds and other vendors and uses a 34 percent margin
+for Bazaarvoice, so the comparison changes both conduct and inputs.
+In each model a fitted markup exceeds the baseline payment for an
+alternative, implying a negative marginal cost and triggering a warning.
+In the Bertrand example, the combined alternative costs about -$9,017
+and its predicted price rises 24.15 percent. That cost calls the price
+prediction into question.
 
-In the Bertrand example the solver may report \code{termcd = 2}. The
-price updates became small before the solver met its residual tolerance.
-The final check compares each fitted dollar markup with the markup
-implied by its owner's total share under Logit pricing. A gap below
-one cent supports numerical accuracy even if a cost is implausible.
+The Bertrand example solves in thousands of dollars for numerical
+stability. Its final check compares each predicted dollar markup with
+the markup implied by its owner's total share under Logit pricing.
+The largest difference is less than one cent.
 
 In the Bazaarvoice case, a federal court found the completed acquisition
 unlawful on January 8, 2014. Its December 2, 2014 final judgment required
@@ -75,36 +71,41 @@ divestiture.
 \href{https://www.justice.gov/atr/case/us-v-bazaarvoice-inc}{DOJ case}.
 }
 \examples{
-# Check the negative-cost warning against the implied costs.
+bidders <- c("In-house build", "Bazaarvoice", "PowerReviews", "Other vendors")
 auction_fit <- with(procurement, antitrust::calibrate("logit", "auction2nd",
   prices = prices, shares = shares, margins = prices - costs,
-  ownerPre = ownerPre, labels = product, normIndex = 2))
-cbind(known = procurement$costs, implied = calcMC(auction_fit))
+  ownerPre = ownerPre, labels = bidders, normIndex = 2))
 result <- simulate(auction_fit, counterfactual(ownership = procurement$ownerPost))
-calcPriceDelta(result, levels = TRUE)
+data.frame(bidder = bidders, costProxyDollars = procurement$costs,
+           fittedCostDollars = round(calcMC(auction_fit)),
+           paymentChangeIfWonDollars = round(calcPriceDelta(result, levels = TRUE)),
+           changePct = round(100 * calcPriceDelta(result, levels = TRUE) / procurement$prices, 2),
+           row.names = NULL)
 
 # Panhans and Taragin (2022), Table 1. Use the reported rounded values.
-p <- c(154000, 84080, 37183)
+p <- c(154, 84.08, 37.183)  # Thousands of dollars
+alternatives <- c("Bazaarvoice", "PowerReviews", "Self/Other")
 b <- antitrust::calibrate("logit", "bertrand", prices = p, shares = c(.40, .28, .32),
-  margins = c(.34, NA, NA), ownerPre = 1:3,
-  labels = c("Bazaarvoice", "PowerReviews", "Self/Other"))
+  margins = c(.34, NA, NA), ownerPre = 1:3, labels = alternatives)
 owner <- c(1, 1, 3)
 merged <- simulate(b, counterfactual(ownership = owner))
 change <- calcPriceDelta(merged)
 cost <- calcMC(merged, pre = FALSE)
-cbind(cost, priceChangePct = 100 * change)
+data.frame(alternative = alternatives, fittedCostDollars = round(1000 * cost),
+           priceChangeDollars = round(1000 * p * change),
+           priceChangePct = round(100 * change, 2), row.names = NULL)
 
 # Dollar discrepancies in the postmerger Bertrand pricing equations.
 postShare <- calcShares(merged, pre = FALSE)
 ownerShare <- stats::ave(postShare, owner, FUN = sum)
 markup <- p * (1 + change) - cost
 implied <- -1 / (coef(b)$alpha * (1 - ownerShare))
-max(abs(markup - implied))
+c(maxMarkupGapDollars = signif(1000 * max(abs(markup - implied)), 3))
 }
 \references{
 \insertAllCited{}
 }
 \seealso{
-\code{\link{auction2nd.logit}}, \code{\link{bargaining.logit}}
+\code{\link{auction2nd.logit}}, \code{\link{calibrate}}
 }
 \keyword{datasets}

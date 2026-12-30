@@ -10,7 +10,8 @@ are premerger sales fractions. \code{postHHI} and \code{deltaHHI}
 are the unremedied level and increase in HHI points. \code{retained}
 and \code{divested} are the merged firm's and C&S's shares under the
 remedy. \code{remedyHHI} and \code{remedyDelta} are the corresponding
-level and increase. \code{albertsonsEffect} and \code{krogerEffect}
+level and increase in HHI points. All four remedy columns are missing
+for Port Townsend. \code{albertsonsEffect} and \code{krogerEffect}
 are proportional predicted price increases without divestitures.
 }
 \source{
@@ -24,19 +25,20 @@ krogerAlbertsons
 \description{
 Kroger proposed to acquire Albertsons and sell some stores to C&S. The
 two chains competed in local grocery markets across Washington state.
-The example asks how much the merger would increase concentration if the
-stores sold to C&S retained all their sales.
+The expert reported that the merger with the proposed divestitures
+would increase the Herfindahl-Hirschman Index (HHI) by 1,033 points
+in northeast Seattle and 360 points in west Tacoma. The expert's
+remedy table omits Port Townsend.
 }
 \details{
-The example computes the change in the Herfindahl-Hirschman Index (HHI)
-with and without the proposed divestitures. Other firms retain their
-shares, so their contributions to the index cancel. Because the shares
-are rounded to whole percentage points, the results may differ from the
-expert's calculations.
+The example computes the change in HHI with and without the proposed
+divestitures, assuming the stores sold to C&S retain their sales. Other
+firms' shares stay fixed in the calculation, so their contributions to
+the index cancel. The rounded shares imply increases with divestitures
+of 1,008 and 360 points, respectively.
 
 The price estimates are approximate readings from a pricing pressure
-chart. The expert's remedy table omits Port Townsend, so the remedy
-fields for that market are missing.
+chart for the merger without divestitures.
 
 On December 10, 2024, a Washington state court permanently blocked the
 merger and a federal court granted the FTC a preliminary injunction. The FTC
@@ -47,14 +49,16 @@ dismissed its administrative complaint on December 27, 2024.
 }
 \examples{
 d <- krogerAlbertsons
-# Compute only the changing contributions to HHI.
+# Compute only the changing contributions, in HHI points.
 change <- function(a, k, retained, divested) {
   before <- HHI(c(a, k))
   c(merger = HHI(c(a + k)) - before,
     remedy = if (is.na(divested)) NA else HHI(c(retained, divested)) - before)
 }
 estimates <- with(d, t(mapply(change, albertsons, kroger, retained, divested)))
-data.frame(d[c("market", "deltaHHI", "remedyDelta")], estimates)
+data.frame(market = d$market, reportedMerger = d$deltaHHI,
+  fromRoundedShares = estimates[, "merger"], reportedWithRemedy = d$remedyDelta,
+  withRemedyFromRoundedShares = estimates[, "remedy"])
 }
 \references{
 \insertAllCited{}

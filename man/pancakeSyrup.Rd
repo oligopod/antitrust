@@ -5,12 +5,14 @@
 \alias{pancakeSyrup}
 \title{Log Cabin and Mrs. Butterworth merger}
 \format{
-A data frame with 5 rows. \code{product} identifies each option. \code{ownerPre} and \code{ownerPost} identify its owners.
+A data frame with five rows. \code{product} identifies each option.
+\code{ownerPre} and \code{ownerPost} identify its owners.
 \code{prices} are dollars per pint and \code{shares} are Table 1 shares.
 \code{ownElasticity} is the estimated own-price elasticity.
 \code{effect} is the estimated log price effect relative to private label
 (missing for that control). The \code{elasticities} attribute gives the
-OLS AIDS matrix with quantity brands in rows and price brands in columns.
+Almost Ideal Demand System elasticity matrix estimated by ordinary least
+squares, with quantity brands in rows and price brands in columns.
 }
 \source{
 \insertCite{weinberg2008;textual}{antitrust}, Tables 1 and 2 and Appendix A, Table 7, supplied the inputs.
@@ -23,8 +25,11 @@ pancakeSyrup
 \description{
 In 1997, Aurora Foods, which owned Mrs. Butterworth, bought Log Cabin
 from Kraft. The deal combined two of the three leading US pancake syrup
-brands. Shoppers could still choose Aunt Jemima, regional brands or
-store brands.
+brands. With Log Cabin's elasticity, the model predicts price increases
+of 11.7 log points for Log Cabin and 12.6 for Mrs. Butterworth relative
+to store brands. The paper's respective estimates are 1.4 and -2.1.
+The other options in the data are Aunt Jemima, Hungry Jack and store
+brands.
 }
 \details{
 Table 1 labels the shares as volume shares, while the text describes
@@ -40,12 +45,9 @@ difference-in-differences estimates. The other two give the example's
 predictions. All three measure log price changes relative to store
 brands, multiplied by 100.
 
-With Log Cabin's elasticity, the model predicts increases of 11.7 log
-points for Log Cabin and 12.6 for Mrs. Butterworth. The retrospective
-estimates are 1.4 and -2.1. Switching to Mrs. Butterworth's elasticity
-reduces both predictions but leaves a large gap. The comparison alone
-cannot tell us whether the model misstates substitution or misses
-other changes, such as cost savings.
+Using Mrs. Butterworth's elasticity reduces both predictions but leaves
+a large gap. Uncertainty about substitution and possible cost changes
+both matter when interpreting that gap.
 
 The label \code{MrsButterworth} groups both brands under Aurora
 Foods after the acquisition.
@@ -66,8 +68,10 @@ relativeChange <- function(brand) {
   change <- log1p(calcPriceDelta(result))
   100 * (change - change[d$product == "Private"])
 }
-cbind(estimate = 100 * d$effect, useLogCabin = relativeChange("LogCabin"),
-      useMrsButterworth = relativeChange("MrsButterworth"))
+logPoints <- cbind(retrospective = 100 * d$effect,
+  logCabinElasticity = relativeChange("LogCabin"),
+  mrsButterworthElasticity = relativeChange("MrsButterworth"))
+round(logPoints, 2)
 }
 \references{
 \insertAllCited{}
