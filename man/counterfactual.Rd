@@ -70,6 +70,8 @@ currency per unit. In the capacity-based second-price auction this
 field instead gives proportional changes in bidder capacity.}
 
 \item{exit}{Products to remove, or a logical active-product vector.
+TRUE keeps a product. Unnamed masks follow fitted order. Named masks
+must cover each label once, including previous exits and new entrants.
 In plant markets, exit removes the product at all plants. Use column
 labels or column indices. Log-linear inverse demand has no finite
 price at zero output and rejects a whole-market exit.}

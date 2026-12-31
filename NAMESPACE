@@ -224,3 +224,8 @@ export(comparison_state)
 export(comparison_bertrand)
 S3method(print,io_comparison)
 exportMethods(comparison_data)
+
+export(model_capabilities)
+exportMethods(model_capabilities)
+export(capability_table)
+export(align_market_vector)

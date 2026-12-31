@@ -176,7 +176,8 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 
 .validate_quality_field <- function(quality) {
     if (is.null(quality)) return(invisible(NULL))
-    if (!is.numeric(quality) || is.null(names(quality)) || any(!nzchar(names(quality)))) {
+    if (!is.numeric(quality) || !is.null(dim(quality)) || is.null(names(quality)) ||
+        anyNA(names(quality)) || any(!nzchar(trimws(names(quality))))) {
         stop("'quality' must be a named numeric vector (product label = proportional change)")
     }
     if (any(!is.finite(quality) | quality <= -1)) {
@@ -260,6 +261,8 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
 #'   currency per unit. In the capacity-based second-price auction this
 #'   field instead gives proportional changes in bidder capacity.
 #' @param exit Products to remove, or a logical active-product vector.
+#'   TRUE keeps a product. Unnamed masks follow fitted order. Named masks
+#'   must cover each label once, including previous exits and new entrants.
 #'   In plant markets, exit removes the product at all plants. Use column
 #'   labels or column indices. Log-linear inverse demand has no finite
 #'   price at zero output and rejects a whole-market exit.
@@ -447,12 +450,15 @@ combine_counterfactuals <- function(...) {
 
 .counterfactual_subset <- function(exit, n, labels = NULL) {
     if (is.null(exit)) return(rep(TRUE, n))
+    if (!is.null(dim(exit))) stop("'exit' must be a vector")
     if (is.logical(exit)) {
-        if (length(exit) != n) stop("'exit' must be a length-k logical vector")
-        return(exit)
+        if (length(exit) != n || anyNA(exit)) stop("'exit' must be a length-k logical vector without NAs")
+        if (!is.null(names(exit))) exit <- align_market_vector(exit, labels, "exit")
+        return(unname(exit))
     }
     if (is.character(exit)) {
-        if (is.null(labels) || any(!exit %in% labels)) {
+        if (anyDuplicated(labels)) stop("character exit requires unique fitted product labels")
+        if (is.null(labels) || anyNA(exit) || any(!exit %in% labels)) {
             stop("character 'exit' values must match fitted product labels")
         }
         exit <- match(exit, labels)
@@ -469,7 +475,7 @@ combine_counterfactuals <- function(...) {
 .validate_counterfactual_spec_step <- function(step, spec) {
     capabilities <- .model_counterfactual_capabilities(spec)
     unsupported <- names(step@changes)[!vapply(names(step@changes), function(name) {
-        isTRUE(capabilities[[name]])
+        isTRUE(unname(capabilities[name]))
     }, logical(1))]
     if (length(unsupported)) {
         stop("model '", spec$id, "' does not support counterfactual field(s): ",
@@ -496,6 +502,7 @@ combine_counterfactuals <- function(...) {
     if (anyDuplicated(names(values))) {
         stop("'", field_name, "' contains duplicate product labels")
     }
+    if (anyDuplicated(labels)) stop("Named changes require unique fitted product labels")
     unknown <- setdiff(names(values), labels)
     if (length(unknown)) {
         stop("'", field_name, "' references unknown product label(s): ",

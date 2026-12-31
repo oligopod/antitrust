@@ -1,3 +1,8 @@
+# antitrust 1.0.1.9037
+
+- Inspect a fit with `model_capabilities()`. Validate the complete proposal before solving, including resumed steps and newly entered products.
+- Align named active masks, plant and product constraints, and labelled ownership matrices to fitted identifiers. Unnamed vectors remain positional.
+
 # antitrust 1.0.1.9036
 
 - Compare capacity auction win probabilities and expected bidder profits.

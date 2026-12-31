@@ -80,6 +80,8 @@ reference:
   contents:
   - antitrust-package
   - supportedModels
+  - model_capabilities
+  - align_market_vector
   - model_spec
   - network_model
   - calibrate_model
