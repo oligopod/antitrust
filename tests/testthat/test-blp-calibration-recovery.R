@@ -139,20 +139,27 @@
                  info = conduct)
 }
 
+# calibrate() validates argument names even when their values are NULL.
+# Only the bargaining fixture includes buyer powers.
+.calibrate_blp_recovery <- function(fixture, conduct) {
+    args <- list(
+        demand = "blp", conduct = conduct,
+        prices = fixture$prices, shares = fixture$shares,
+        margins = fixture$margins, ownerPre = fixture$ownerPre,
+        s0 = fixture$s0, output = TRUE,
+        integration = "provided", draws = fixture$nodes,
+        integrationWeights = fixture$weights,
+        optimizer_control = list(maxit = 150, factr = 1e3, pgtol = 1e-8)
+    )
+    if (conduct == "bargaining") args$bargpowerPre <- fixture$bargpowerPre
+    do.call("calibrate", args)
+}
+
 test_that("BLP calibration recovers price heterogeneity under Cournot, auctions and bargaining", {
     qa_skip_if_not_nightly()
     for (conduct in c("cournot", "auction2nd", "bargaining")) {
         fixture <- .blp_recovery_fixture(conduct)
-        fit <- calibrate(
-            demand = "blp", conduct = conduct,
-            prices = fixture$prices, shares = fixture$shares,
-            margins = fixture$margins, ownerPre = fixture$ownerPre,
-            s0 = fixture$s0, output = TRUE,
-            bargpowerPre = fixture$bargpowerPre,
-            integration = "provided", draws = fixture$nodes,
-            integrationWeights = fixture$weights,
-            optimizer_control = list(maxit = 150, factr = 1e3, pgtol = 1e-8)
-        )
+        fit <- .calibrate_blp_recovery(fixture, conduct)
 
         .expect_blp_recovery(fit, fixture, conduct)
     }
@@ -163,16 +170,7 @@ test_that("BLP calibration retains the sigma-zero boundary", {
     qa_skip_unless_tier("extended")
     for (conduct in c("bertrand", "cournot", "auction2nd", "bargaining")) {
         fixture <- .blp_recovery_fixture(conduct, sigma = 0)
-        fit <- calibrate(
-            demand = "blp", conduct = conduct,
-            prices = fixture$prices, shares = fixture$shares,
-            margins = fixture$margins, ownerPre = fixture$ownerPre,
-            s0 = fixture$s0, output = TRUE,
-            bargpowerPre = fixture$bargpowerPre,
-            integration = "provided", draws = fixture$nodes,
-            integrationWeights = fixture$weights,
-            optimizer_control = list(maxit = 150, factr = 1e3, pgtol = 1e-8)
-        )
+        fit <- .calibrate_blp_recovery(fixture, conduct)
         expect_equal(fit@parameters$alphaMean, fixture$alphaMean,
                      tolerance = 2e-3, info = conduct)
         expect_equal(fit@parameters$sigma, 0, tolerance = 2e-6,
