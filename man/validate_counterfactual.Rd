@@ -21,5 +21,8 @@ validate_counterfactual(object, counterfactual)
 The validated counterfactual, invisibly.
 }
 \description{
-Validate a counterfactual against a fitted model
+For AntitrustFit, check labels, dimensions, ownership and supported changes
+in order, including entries and exits, without solving for prices. Checks
+requiring an intermediate solution (such as a tie in nested demand shares)
+are deferred to simulation. Validation does not guarantee convergence.
 }

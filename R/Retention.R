@@ -27,7 +27,7 @@ setRetention <- function(object, retentionPre = NULL, retentionPost = NULL) {
   n <- length(object@prices)
   labels <- object@labels
   normalize <- function(x, name) {
-    if (!is.numeric(x) || anyNA(x) || any(!is.finite(x)) || any(x <= 0)) {
+    if (!is.numeric(x) || !is.null(dim(x)) || anyNA(x) || any(!is.finite(x)) || any(x <= 0)) {
       stop("'", name, "' must contain positive finite numbers.")
     }
     if (length(x) == 1L) x <- rep(x, n)

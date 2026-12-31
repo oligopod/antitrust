@@ -170,6 +170,11 @@ setMethod(
 
 #' Validate a counterfactual against a fitted model
 #'
+#' For AntitrustFit, check labels, dimensions, ownership and supported changes
+#' in order, including entries and exits, without solving for prices. Checks
+#' requiring an intermediate solution (such as a tie in nested demand shares)
+#' are deferred to simulation. Validation does not guarantee convergence.
+#'
 #' @param object A fitted structural model.
 #' @param counterfactual A \code{Counterfactual} object.
 #' @return The validated counterfactual, invisibly.
@@ -184,7 +189,7 @@ setGeneric(
 setMethod(
     "validate_counterfactual", "AntitrustFit",
     function(object, counterfactual) {
-        .validate_counterfactual_spec(counterfactual, object@spec)
+        .validate_fitted_steps(object, counterfactual)
     }
 )
 
@@ -925,6 +930,12 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     }
     quality <- step@changes$quality
     if (!is.null(quality)) {
+        if (anyDuplicated(model@labels)) stop("Quality requires unique fitted labels")
+        if (!is.null(step@changes$exit)) {
+            keep <- .counterfactual_subset(step@changes$exit, length(model@labels), model@labels)
+            if (any(names(quality) %in% model@labels[!keep]))
+                stop("A quality change requires a product that survives this step.")
+        }
         before <- model@slopes$meanval
         model <- .apply_quality(model, quality)
         attr(model, "antitrust_meanval_pre") <- before
@@ -938,6 +949,8 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
 ## active labels.
 .resolve_step_costs <- function(model, costs) {
     if (is.null(costs)) return(costs)
+    if (!is.numeric(costs) || !is.null(dim(costs)) || any(!is.finite(costs)))
+        stop("'costs' must be a finite numeric vector")
     expected <- if (methods::is(model, "Cournot")) {
         nrow(model@quantities)
     } else {
@@ -966,6 +979,10 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
                  nrow(ownership), " x ", ncol(ownership),
                  ". Resize the matrix or update active products by name.")
         }
+    }
+    if (is.matrix(ownership) && !is.null(dimnames(ownership))) {
+        labels <- if (methods::is(model, "Cournot")) model@labels[[1L]] else model@labels
+        ownership <- .align_market_matrix(ownership, labels, labels, "ownership")
     }
     if (is.null(ownership) || is.matrix(ownership)) return(ownership)
     .check_owner_ids(ownership)
@@ -1045,7 +1062,8 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
 # resolution of named shocks, which can refer to the new products.
 .model_counterfactual_step <- function(fit, model, step, solver, isMax,
                                        dots = list(), revenueRetentionPost = NULL,
-                                       path = FALSE, cumulative_costs = NULL) {
+                                       path = FALSE, cumulative_costs = NULL,
+                                       preflight = FALSE) {
     step <- resolve_product_combination(model, step)
     changes <- step@changes
     baseline <- if (path && any(c("entry", "quality", "combine") %in% names(changes))) model
@@ -1053,7 +1071,7 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     if (!is.null(changes$leader)) dots$isLeaderPost <- changes$leader
     if (!is.null(changes$products)) dots$productsPost <- changes$products
     delta <- .resolve_step_costs(model, changes$costs)
-    delta <- .merge_entry_cost_deltas(model, changes$entry, delta)
+    if (!preflight) delta <- .merge_entry_cost_deltas(model, changes$entry, delta)
     if (path) {
         # Preserve the path's compounding convention even on its first step.
         mode <- .cost_state(model)$mode
@@ -1066,7 +1084,7 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         mcDelta = delta, step_costs = changes$costs, exit = changes$exit,
         capacitiesPost = changes$capacity, bargpowerPost = changes$bargaining,
         revenueRetentionPost = revenueRetentionPost,
-        solver = solver, isMax = isMax, dots = dots
+        solver = solver, isMax = isMax, dots = dots, preflight = preflight
     )
     list(result = result, step = step, baseline = baseline, cumulative_costs = delta)
 }
@@ -1081,7 +1099,7 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
                                  capacitiesPost = NULL, bargpowerPost = NULL,
                                  revenueRetentionPost = NULL,
                                  solver = NULL, isMax = FALSE, dots = list(),
-                                 step_costs = mcDelta) {
+                                 step_costs = mcDelta, preflight = FALSE) {
     if (is.null(ownerPost)) ownerPost <- model@ownerPre
     owner_ids <- if (!is.matrix(ownerPost)) {
         as.character(ownerPost)
@@ -1090,6 +1108,15 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         if (.ownership_matches_ids(ownerPost, ids)) ids
     }
     nprods <- length(model@prices)
+    plant <- methods::is(model, "Cournot")
+    products <- if (plant) model@labels[[2L]] else model@labels
+    units <- if (plant) model@labels[[1L]] else products
+    if (!is.null(names(subset)))
+        subset <- unname(align_market_vector(subset, products, "subset"))
+    if (!is.null(names(capacitiesPost)))
+        capacitiesPost <- unname(align_market_vector(capacitiesPost, units, "capacity"))
+    if (!is.null(names(bargpowerPost)))
+        bargpowerPost <- unname(align_market_vector(bargpowerPost, products, "bargaining"))
     has_subset_slot <- "subset" %in% methods::slotNames(model)
     current_subset <- if (has_subset_slot) {
         model@subset
@@ -1098,8 +1125,7 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     }
     if (length(current_subset) != nprods) current_subset <- rep(TRUE, nprods)
     if (!is.null(exit)) {
-        labels <- if (methods::is(model, "Cournot")) model@labels[[2L]] else model@labels
-        subset <- current_subset & .counterfactual_subset(exit, nprods, labels)
+        subset <- current_subset & .counterfactual_subset(exit, nprods, products)
     }
     if (is.null(subset)) subset <- current_subset
     nmc <- if (methods::is(model, "Cournot")) {
@@ -1108,10 +1134,10 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         nprods
     }
     if (is.null(mcDelta)) mcDelta <- rep(0, nmc)
-    if (!is.numeric(mcDelta) || length(mcDelta) != nmc || anyNA(mcDelta)) {
-        stop("'mcDelta' must be a numeric vector with the same length as the fitted cost units and no NAs.")
+    if (!is.numeric(mcDelta) || !is.null(dim(mcDelta)) || length(mcDelta) != nmc || any(!is.finite(mcDelta))) {
+        stop("'mcDelta' must be a numeric vector with the same length as the fitted cost units and only finite values.")
     }
-    if (!is.logical(subset) || length(subset) != nprods || !any(subset)) {
+    if (!is.logical(subset) || !is.null(dim(subset)) || length(subset) != nprods || anyNA(subset) || !any(subset)) {
         stop("'subset' must be a logical vector the same length as the fitted prices with at least one TRUE value.")
     }
     # Check the submitted step, not its compounded history. Input markets
@@ -1160,13 +1186,16 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
                 stop("'capacitiesPost' must have the same length as the fitted prices.")
             }
         }
+        if (!is.numeric(capacitiesPost) || !is.null(dim(capacitiesPost)) ||
+            anyNA(capacitiesPost) || any(capacitiesPost < 0))
+            stop("Capacities must be a vector of nonnegative numbers.")
         model@capacitiesPost <- capacitiesPost
     }
     if (!is.null(bargpowerPost)) {
         if (!(fit@spec$conduct %in% c("bargaining", "bargaining2nd"))) {
             stop("'bargpowerPost' is only supported for bargaining fits.")
         }
-        if (!is.numeric(bargpowerPost) || length(bargpowerPost) != nprods ||
+        if (!is.numeric(bargpowerPost) || !is.null(dim(bargpowerPost)) || length(bargpowerPost) != nprods ||
             any(!is.finite(bargpowerPost)) || any(bargpowerPost < 0) ||
             any(bargpowerPost > 1)) {
             stop("'bargpowerPost' must be a numeric vector of values in [0, 1] with the same length as the fitted prices.")
@@ -1177,6 +1206,13 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
         model@priceStart <- priceStart
     }
     if (methods::is(model, "Stackelberg")) {
+        for (key in c("isLeaderPost", "productsPost")) {
+            value <- dots[[key]]
+            if (is.null(value)) next
+            if (!is.logical(value) || anyNA(value) || !identical(dim(value), dim(model@quantities)))
+                stop(key, " must be a logical plant by product matrix without NAs")
+            dots[[key]] <- .align_market_matrix(value, units, products, key)
+        }
         if (is.null(dots$isLeaderPost)) {
             model@isLeaderPost <- model@isLeaderPre
         } else {
@@ -1202,6 +1238,7 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
             stop("Product exit requires a finite choke price. Log-linear inverse demand has none.")
         model@productsPost[, !subset] <- FALSE
     }
+    if (preflight) return(model)
     .model_solve_equilibrium(fit, model, subset, solver, isMax, dots)
 }
 
@@ -1639,7 +1676,10 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
         base_fit@model@control.equ$price_domain <- price_domain
         last_result@control.equ$price_domain <- price_domain
     }
-    validate_counterfactual(base_fit, cf)
+    # Reconstruct the roster in order. An appended change may address
+    # an earlier entrant, or incorrectly reference a product that exited.
+    validate_counterfactual(base_fit, new("Counterfactual",
+        steps = c(resume_path@steps, cf@steps)))
     reserved <- if (own_domain) c("fit", "price_domain") else "fit"
     extra_state <- resume_path@diagnostics[setdiff(names(resume_path@diagnostics), reserved)]
     solved <- do.call(simulate_steps, c(
@@ -1747,6 +1787,9 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
         }
         .check_model_extra_arguments(dots, allowed, "simulate()")
     }
+    if (!is.null(names(ownerPost)) || is.matrix(ownerPost))
+        ownerPost <- .resolve_step_ownership(model, ownerPost)
+    if (!is.null(names(mcDelta))) mcDelta <- .resolve_step_costs(model, mcDelta)
     fields <- list(ownership = ownerPost, costs = mcDelta,
                    capacity = capacitiesPost, bargaining = bargpowerPost)
     fields <- fields[!vapply(fields, is.null, logical(1))]
