@@ -1142,6 +1142,11 @@ specify <- function(demand, conduct = NULL, prices, parameters, ownerPre,
     }
     # Check the submitted step, not its compounded history. Input markets
     # change marginal value, and second-score Logit shocks are in levels.
+    if (!preflight && any(step_costs != 0, na.rm = TRUE) &&
+        .cost_state_mode(model) == "additive") {
+        message("Second-score Logit applies additive cost changes in currency per unit. ",
+                "A change of -0.10 subtracts 0.10 per unit.")
+    }
     if (any(step_costs < -1, na.rm = TRUE) && isTRUE(model@output) &&
         !methods::is(model, "Auction2ndCap") && .cost_state_mode(model) == "multiplicative") {
         warning("A marginal cost reduction above 100% reverses the sign of nonzero costs. ",

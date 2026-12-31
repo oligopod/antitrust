@@ -40,7 +40,10 @@
   market_size <- object@mktSize
   sized <- .positive_rum_size(inside_size) && .positive_rum_size(market_size)
   unscaled <- .missing_rum_size(inside_size) && .missing_rum_size(market_size)
-  if (!sized && !unscaled) {
+  # Nested ALM uses the unit-market prototype without an insideSize input.
+  unit_nested <- methods::is(object, "LogitNestsALM") &&
+    .missing_rum_size(inside_size) && isTRUE(market_size == 1)
+  if (!sized && !unscaled && !unit_nested) {
     return(FALSE)
   }
 
@@ -601,7 +604,8 @@ setClass(
     normIndex = 1
   ),
   validity = function(object) {
-    if (!isTRUE(all.equal(unname(as.vector(object@shareInside)), 1))) {
+    fitted <- .has_fitted_rum_state(object)
+    if (!fitted && !isTRUE(all.equal(unname(as.vector(object@shareInside)), 1))) {
       stop("sum of 'shares' must equal 1")
     }
   }
@@ -718,13 +722,14 @@ setClass(
     )
   ),
   validity = function(object) {
+    fitted <- .has_fitted_rum_state(object)
     nMargins <- length(object@margins[!is.na(object@margins)])
 
-    if (nMargins < 2 && is.na(object@mktElast)) {
+    if (!fitted && nMargins < 2 && is.na(object@mktElast)) {
       stop("At least 2 elements of 'margins' must not be NA in order to calibrate demand parameters")
     }
 
-    if (!isTRUE(all.equal(unname(as.vector(object@shareInside)), 1))) {
+    if (!fitted && !isTRUE(all.equal(unname(as.vector(object@shareInside)), 1))) {
       stop("sum of 'shares' must equal 1")
     }
 

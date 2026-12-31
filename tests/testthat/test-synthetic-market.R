@@ -391,6 +391,7 @@ test_that("nested Logit ALM uses a passive outside option and supplied nests", {
     expect_lt(max(abs(foc)), 1e-6)
     expect_equal(unname(calcShares(fit@model, TRUE)), actual,
                  tolerance = 1e-9)
+    expect_true(qa_value(validObject(fit@model), "nested ALM with passive outside share"))
     expect_equal(unname(fit@model@slopes$sigma[names(sigma)]),
                  unname(sigma), tolerance = 1e-7)
     expect_equal(market$costs, costs)

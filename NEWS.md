@@ -1,3 +1,9 @@
+# antitrust 1.0.1.9038
+
+- Reject incomplete price inputs that would discard observed auction margins or a supplied elasticity in second-score Logit ALM.
+- Preserve the recovered outside share when validating fitted ALM demand models.
+- Inspect cost units with `model_capabilities()`. Second-score Logit cost changes are additive in currency per unit. Simulations flag nonzero changes on this scale.
+
 # antitrust 1.0.1.9037
 
 - Inspect a fit with `model_capabilities()`. Validate the complete proposal before solving, including resumed steps and newly entered products.

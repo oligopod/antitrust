@@ -11,7 +11,9 @@
 #'   omit all prices if conditional margins identify demand and no market
 #'   elasticity is supplied. The fit then supports changes in price units
 #'   but cannot recover absolute payments or marginal costs. Supply
-#'   transaction prices to calculate proportional changes.
+#'   transaction prices to calculate proportional changes. For Logit ALM, supply
+#'   all prices with market elasticity. Without elasticity, either omit all
+#'   prices or provide a positive price for each positively weighted margin.
 #' @param shares A length-k vector of quantity or win shares for Logit
 #'   and expenditure shares for CES. ALM uses inside-only shares.
 #' @param margins For the Logit constructors, length-k expected

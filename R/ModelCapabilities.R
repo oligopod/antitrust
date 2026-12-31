@@ -67,6 +67,8 @@ setMethod("model_capabilities", "AntitrustFit", function(object) {
             reasons["exit"] <- "Log-linear inverse demand has no finite choke price."
         else conditions["exit"] <- "Only products with linear inverse demand can exit."
     }
+    if (flags["costs"] && .cost_state_mode(m) == "additive")
+        conditions["costs"] <- "Use additive cost changes in currency per unit."
     if (methods::is(m, "Auction2ndCap"))
         conditions["costs"] <- "Use proportional capacity changes in original bidder order."
     if (identical(class(m)[1L], "Auction2ndLogit") && is.na(m@normIndex) &&

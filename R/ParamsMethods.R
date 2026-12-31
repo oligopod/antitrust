@@ -1954,6 +1954,19 @@ setMethod(
     output <- object@output
     outSign <- ifelse(output, 1, -1)
 
+    # The priced objective divides each margin residual by its own price.
+    # With no prices the profile objective instead uses level residuals.
+    if (any(is.infinite(prices) | is.nan(prices)))
+      stop("Auction prices must be finite or NA.")
+    if (!all(is.na(prices))) {
+      if (!is.na(mktElast) && anyNA(prices))
+        stop("Second-score Logit ALM requires all prices for a supplied market elasticity.")
+      used <- !is.na(margins) & prod_weights > 0
+      if (any(used & (is.na(prices) | prices <= 0))) {
+        stop("Supply a positive price for each observed auction margin, ",
+             "omit the unmatched margins, or omit all prices without a market elasticity.")
+      }
+    }
     avgPrice <- .weighted_avg_price(object, prices, shares)
 
     ## Minimize the distance between observed and predicted margins
