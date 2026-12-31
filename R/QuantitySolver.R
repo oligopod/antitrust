@@ -86,7 +86,7 @@
     b <- -sign * object@slopes
     cost <- matrix(0, nrow(q), 2L)
     cost[players, ] <- sign * do.call(rbind, coeff)
-    if (!pre) cost <- cost * (1 + object@mcDelta)
+    cost <- cost * .plant_cost_factor(object, pre)
     c0 <- cost[, 1L]
     d <- cost[, 2L]
     if (!is.finite(b) || b <= 0 || any(!is.finite(cost)) || any(d < 0)) return(NULL)

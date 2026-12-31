@@ -17,6 +17,10 @@ A fit supplies the baseline, a model result supplies both stages, and a path
 supplies its initial state and each successive outcome. Checks cover
 differentiated Bertrand models (Logit, CES, nested, BLP, Linear and LogLin),
 differentiated Cournot and monopolistic competition, and Logit capacity limits.
+AIDS and PCAIDS use revenue-share first-order conditions, with price
+and cost levels checked where supplied. Capacity auctions check expected
+winner costs and payments conditional on winning, without certifying
+the buyer's choice of reserve.
 Homogeneous Cournot and Stackelberg checks compare stored prices to inverse
 demand and test plant output against physical marginal costs.
 Tariffs reduce retained

@@ -6,6 +6,8 @@
 
 .eq_class_family <- function(cls) {
     if (cls %in% c("Cournot", "Stackelberg", "TariffCournot")) return("quantity")
+    if (cls %in% c("AIDS", "PCAIDS", "PCAIDSNests")) return("budget")
+    if (cls == "Auction2ndCap") return("bidder")
     if (cls %in% c("Logit", "LogitALM", "LogitNests", "LogitNestsALM", "LogitBLP", "CES",
                    "CESALM", "CESNests", "Linear", "LogLin", "TariffLogit",
                    "TariffCES", "TariffLogitBLP")) return("price")
@@ -114,9 +116,61 @@
           .eq_row("complementarity", abs(residual), tol, product = x@labels[a]))
 }
 
+# Check portfolio derivatives in expenditure units. When available, use
+# solved price and marginal cost slots independently of fitted margins.
+.eq_budget <- function(x, pre, tol) {
+    a <- if (pre) .cv_pre_subset(x, NULL) else x@subset
+    s <- calcShares(x, pre)
+    labels <- x@labels
+    owner <- if (pre) x@ownerPre else x@ownerPost
+    keep <- getRetention(x, pre)
+    p <- if (pre) x@pricePre else x@pricePost
+    cst <- if (pre) x@mcPre else x@mcPost
+    priced <- !is.na(x@prices)
+    m <- calcMargins(x, pre)
+    if (!any(a) || any(!is.finite(c(s, m, p[priced], cst[priced]))) ||
+        any(p[priced] <= 0))
+        return(.eq_row("finite_solution", status = "fail"))
+    rows <- .eq_row("share_bounds", max(0, -s, abs(sum(s)-1), abs(s[!a])), tol)
+    if (any(priced)) {
+        rows <- rbind(rows, .eq_row("price_identity",
+            abs(p[priced] / calcPrices(x, pre)[priced] - 1), tol,
+            product = labels[priced]))
+        m[priced] <- 1 - cst[priced] / p[priced]
+    }
+    # For each log price i, form the portfolio derivative directly,
+    # including retained receipts and own sales. No division by shares.
+    gradient <- vapply(which(a), function(i) {
+        d <- x@slopes[, i] + (1 + x@mktElast) * s[i] * s
+        d[i] <- d[i] - s[i]
+        s[i] * owner[i, i] * keep[i] + sum(d * m * owner[i, ] * keep)
+    }, numeric(1))
+    rbind(rows, .eq_row("stationarity", abs(gradient), tol, product = labels[a]))
+}
+
+# Stored payments and costs are conditional on winning. Compare to
+# unconditional rent and the common cost of the lowest draw.
+.eq_bidder <- function(x, pre, tol) {
+    win <- calcShares(x, pre)
+    p <- if (pre) x@pricePre else x@pricePost
+    cst <- if (pre) x@mcPre else x@mcPost
+    a <- !is.na(win) & win > 0
+    if (!any(a) || any(!is.finite(c(p[a], cst[a]))) ||
+        any(!is.na(c(p[!a], cst[!a]))))
+        return(.eq_row("finite_solution", status = "fail"))
+    rent <- calcProducerSurplus(x, pre)
+    rbind(.eq_row("share_bounds", max(0, sum(win[a]) - 1), tol),
+          .eq_row("winning_cost", abs(cst[a] - calcExpectedLowestCost(x, pre)),
+                  tol, product = x@labels[a]),
+          .eq_row("payment_identity", abs((p[a] - cst[a]) * win[a] - rent[a]),
+                  tol, product = x@labels[a]))
+}
+
 .eq_state <- function(x, pre, level, tol) {
     family <- .eq_family(x)
     if (family == "quantity") return(.eq_quantity(x, pre, tol))
+    if (family == "budget") return(.eq_budget(x, pre, tol))
+    if (family == "bidder") return(.eq_bidder(x, pre, tol))
     if (family == "unsupported")
         return(.eq_row("stationarity", status = "unavailable",
                        message = paste("Unsupported model", class(x)[1L])))
@@ -161,6 +215,10 @@
 #' supplies its initial state and each successive outcome. Checks cover
 #' differentiated Bertrand models (Logit, CES, nested, BLP, Linear and LogLin),
 #' differentiated Cournot and monopolistic competition, and Logit capacity limits.
+#' AIDS and PCAIDS use revenue-share first-order conditions, with price
+#' and cost levels checked where supplied. Capacity auctions check expected
+#' winner costs and payments conditional on winning, without certifying
+#' the buyer's choice of reserve.
 #' Homogeneous Cournot and Stackelberg checks compare stored prices to inverse
 #' demand and test plant output against physical marginal costs.
 #' Tariffs reduce retained

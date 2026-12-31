@@ -436,7 +436,7 @@ setMethod(
     # 2 Set prices
     if (pre) {
       prices <- object@pricePre
-      subset <- rep(TRUE, nprods)
+      subset <- .cv_pre_subset(object, NULL)
     } else {
       subset <- object@subset
       prices <- object@pricePost

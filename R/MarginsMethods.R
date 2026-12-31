@@ -443,6 +443,16 @@ setMethod(
   signature = "AIDS",
   definition = function(object, pre = TRUE, level = FALSE) {
     priceDelta <- object@priceDelta
+    ratio <- attr(object, "antitrust_aids_cost_ratio", exact = TRUE)
+    if (!is.null(ratio)) {
+      shock <- if (pre) .cost_state(object)$preCumulative else object@mcDelta
+      ratio <- ratio * (1 + shock)
+      if (!pre) ratio <- ratio * getRetention(object, TRUE) /
+          (getRetention(object, FALSE) * (1 + priceDelta))
+      margin <- 1 - ratio
+      if (level) margin <- margin * (if (pre) object@pricePre else object@pricePost)
+      return(stats::setNames(margin, object@labels))
+    }
     ownerPre <- object@ownerPre
     shares <- calcShares(object, TRUE)
 

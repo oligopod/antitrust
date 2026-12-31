@@ -40,6 +40,9 @@
     cap <- if (pre) x@capacitiesPre else x@capacitiesPost
     price <- if (pre) x@pricePre else x@pricePost
     costs <- if (pre) x@mcfunPre else x@mcfunPost
+    # Check the requested exit mask independently of solver availability.
+    if (!pre && length(x@subset) == ncol(q) && any(active[, !x@subset, drop = FALSE]))
+        return(.eq_row("product_exit", Inf, tol))
     q[!active & is.na(q)] <- 0
     if (!any(active) || any(!is.finite(c(q, price))) || any(q[!active] != 0))
         return(.eq_row("quantity_feasibility", Inf, tol))
@@ -55,7 +58,7 @@
     dp <- ifelse(x@demand == "linear", x@slopes, x@slopes * p / total)
     # Evaluate plant primitives directly, independently of the solver.
     mc <- vapply(seq_len(nrow(q)), function(i) costs[[i]](q[i, ]), numeric(1))
-    if (!pre) mc <- mc * (1 + x@mcDelta)
+    mc <- mc * .plant_cost_factor(x, pre)
     retain <- if ("tariffPre" %in% methods::slotNames(x))
         1 - (if (pre) x@tariffPre else x@tariffPost) else matrix(1, nrow(q), ncol(q))
     grad <- sweep(retain, 2, p, "*") +

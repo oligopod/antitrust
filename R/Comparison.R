@@ -1,4 +1,6 @@
 # Extraction is local to each result. Only the collector chooses endpoints.
+.blp_comparison_classes <- c("LogitBLP", "MonComBLP", "CournotBLP",
+                             "Auction2ndBLP", "BargainingBLP")
 #' @export
 setGeneric("comparison_data", function(object, request)
     standardGeneric("comparison_data"), signature = "object")
@@ -46,7 +48,8 @@ comparison_bertrand <- function(object, request) {
     sized <- if (methods::is(object, "Linear")) TRUE else if (methods::is(object, "AIDS"))
         is.finite(object@insideSize) else is.finite(object@mktSize)
     cv <- if ("consumer_welfare" %in% request$outcomes && request$market &&
-              is.null(base) && isTRUE(object@output) && sized &&
+              (is.null(base) || class(object)[1L] %in% .blp_comparison_classes) &&
+              isTRUE(object@output) && sized &&
               !(methods::is(object, "CES") && is.null(object@slopes$alpha)))
         -.path_cv(object) else NA_real_
     list(pre = state(if (is.null(base)) object else base, TRUE),
@@ -57,10 +60,26 @@ comparison_bertrand <- function(object, request) {
 setMethod("comparison_data", "Bertrand", function(object, request) {
     if (!class(object)[1L] %in% c("Linear","Logit","LogitNests","CES","CESNests","AIDS",
           "LogitALM","CESALM","LogitCournotALM","CESCournotALM","LogitNestsALM",
-          "Auction2ndLogit","Auction2ndLogitALM",
+          "Auction2ndLogit","Auction2ndLogitALM","PCAIDS","PCAIDSNests",
+          .blp_comparison_classes,
           "LogitCournot","CESCournot","MonComLogit","MonComCES"))
         stop("Unsupported Bertrand subclass")
     comparison_bertrand(object, request)
+})
+
+#' @export
+setMethod("comparison_data", "Auction2ndCap", function(object, request) {
+    # Each opportunity yields at most one purchase. Use conditional
+    # payments as prices and ex ante wins as quantities and weights.
+    state <- function(pre) {
+        win <- calcShares(object, pre, exAnte = TRUE)
+        p <- if (pre) object@pricePre else object@pricePost
+        cost <- if (pre) object@mcPre else object@mcPost
+        profit <- calcProducerSurplus(object, pre, exAnte = TRUE)
+        comparison_state(object@labels, p, win, profit, active = !is.na(win) & win > 0,
+                         margin = ifelse(p == 0, NA_real_, (p - cost) / p))
+    }
+    list(pre = state(TRUE), post = state(FALSE), welfare = NA_real_)
 })
 
 #' @export
@@ -82,14 +101,30 @@ setMethod("comparison_data", "Cournot", function(object, request) {
 #' @export
 setMethod("comparison_data", "CounterfactualPath", function(object, request) {
     steps <- lapply(object@results, .extract_comparison, request = request)
-    # Re-evaluate compensation once across the requested endpoints only
-    # when the primitives have not changed along the intervening path.
+    # Re-evaluate compensation once across both endpoints. Only BLP
+    # handles a shift to mean utility here, with fixed draws and roster.
     changed <- vapply(object@steps, function(s)
         any(c("entry", "quality", "combine") %in% names(s@changes)), logical(1))
     if (request$market && "consumer_welfare" %in% request$outcomes) {
         for (j in seq_along(steps)) {
             model <- object@results[[j]]
-            if (j == 1L || any(changed[seq_len(j)])) next
+            if (j == 1L) next
+            if (class(model)[1L] %in% .blp_comparison_classes &&
+                isTRUE(model@output) && is.finite(model@mktSize)) {
+                # Keep the original score anchor, costs and ownership.
+                # The post shock is cumulative, including on resumed paths.
+                pair <- object@initial
+                attr(pair, "antitrust_meanval_pre") <- pair@slopes$meanval
+                pair@slopes$meanval <- model@slopes$meanval
+                pair@subset <- model@subset
+                pair@ownerPost <- model@ownerPost
+                pair@pricePost <- model@pricePost
+                pair@mcPost <- model@mcPost
+                pair@mcDelta <- model@mcDelta
+                steps[[j]]$initial_welfare <- -.path_cv(pair)
+                next
+            }
+            if (any(changed[seq_len(j)])) next
             if (identical(class(model)[1L], "Linear")) {
                 model@pricePre <- steps[[1L]]$pre$price
                 steps[[j]]$initial_welfare <- -.path_cv(model)

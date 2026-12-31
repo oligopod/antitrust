@@ -322,6 +322,15 @@ setMethod(
 )
 
 
+# Plant functions evaluate structural cost at the current quantity.
+# Only the multiplier changes on promotion. The next post multiplier
+# still compounds all shocks from the original baseline.
+.plant_cost_factor <- function(object, pre) {
+  if (!pre) return(1 + object@mcDelta)
+  delta <- attr(object, "antitrust_plant_cost_delta_pre", exact = TRUE)
+  if (is.null(delta)) 1 else 1 + delta
+}
+
 #' @rdname Cost-Methods
 #' @export
 setMethod(
@@ -336,7 +345,7 @@ setMethod(
       mcfun <- object@mcfunPost
     }
     mc <- vapply(seq_len(nrow(quantity)), function(i) mcfun[[i]](quantity[i, ]), numeric(1))
-    if (!pre) mc <- mc * (1 + object@mcDelta)
+    mc <- mc * .plant_cost_factor(object, pre)
     names(mc) <- object@labels[[1]]
 
     return(mc)
@@ -457,9 +466,7 @@ setMethod(
       dmc[f] <- dmcfun[[f]](quantity[f, ])
     }
 
-    if (!pre) {
-      dmc <- dmc * (1 + object@mcDelta)
-    }
+    dmc <- dmc * .plant_cost_factor(object, pre)
 
     names(dmc) <- object@labels[[1]]
 
@@ -491,9 +498,7 @@ setMethod(
       vc[f] <- vcfun[[f]](quantity[f, ])
     }
 
-    if (!pre) {
-      vc <- vc * (1 + object@mcDelta)
-    }
+    vc <- vc * .plant_cost_factor(object, pre)
 
     names(vc) <- object@labels[[1]]
 

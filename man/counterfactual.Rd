@@ -69,7 +69,10 @@ Stackelberg models. Second-score Logit uses additive changes in
 currency per unit. In the capacity-based second-price auction this
 field instead gives proportional changes in bidder capacity.}
 
-\item{exit}{Products to remove, or a logical active-product vector.}
+\item{exit}{Products to remove, or a logical active-product vector.
+In plant markets, exit removes the product at all plants. Use column
+labels or column indices. Log-linear inverse demand has no finite
+price at zero output and rejects a whole-market exit.}
 
 \item{capacity}{Post-counterfactual capacities.}
 
@@ -87,7 +90,9 @@ Use this argument for rates already converted by \code{\link{tariff_rate}}.}
 \item{quality}{A named vector giving the proportional change in each
 product's attractiveness. For flat Logit, a change of 0.05
 adds \code{log1p(0.05)} to its utility intercept. Nested Logit scales this
-shift by the within-nest dissimilarity parameter. In CES it multiplies
+shift by the within-nest dissimilarity parameter. BLP keeps the same
+products and draws, scaling the utility shift by the nest scale for
+nested demand. In CES it multiplies
 the product's demand weight by 1.05.}
 
 \item{entry}{An \code{\link{entrant}} or a list of entrants, each
