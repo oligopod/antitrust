@@ -1,3 +1,8 @@
+# antitrust 1.0.1.9041
+
+- Check a step or an entire counterfactual path with `transition_ok()`.
+  Use `details = TRUE` to see mismatches and unavailable checks.
+
 # antitrust 1.0.1.9040
 
 - Save and resume standard output CES Bertrand, Logit and CES Cournot, and
