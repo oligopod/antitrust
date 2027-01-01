@@ -161,7 +161,16 @@ setClass(
 
     if(ncol(object@quantities) != nprods) stop("the number of columns in 'quantities' must equal the number of products")
 
-    if(any(rowSums(object@quantities,na.rm=TRUE) > object@capacitiesPre)){
+    # A promoted model retains calibration quantities for the solver's
+    # scale. Its current capacity instead constrains realized pre-output.
+    q <- object@quantities
+    limit <- object@capacitiesPre
+    if (!is.null(attr(object, "antitrust_plant_cost_delta_pre", exact = TRUE))) {
+      q <- object@quantityPre
+      # Projection and summation can round a binding constraint upward.
+      limit <- limit + (ncol(q) + 2) * .Machine$double.eps * pmax(1, limit)
+    }
+    if(any(rowSums(q,na.rm=TRUE) > limit)){
       stop("pre-merger plant output must be less than pre-merger capacity constraint")
     }
 

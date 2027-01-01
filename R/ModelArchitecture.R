@@ -1485,7 +1485,7 @@ setMethod("simulate_steps", "AntitrustFit", function(object, last_result, steps,
 #'   the level pricing conditions.
 #' @param isMax Whether to run the existing local profit-maximum check.
 #' @param return_path Set TRUE to retain a single structured intervention as a
-#'   resumable path for standard output Logit Bertrand. See \code{\link{market_at}}.
+#'   resumable path on supported models. See \code{\link{market_at}}.
 #' @param price_domain Counterfactual price domain. By default, input flat, nested, and capacity Logit
 #'   and input BLP allow finite zero or negative rates. Other demand systems use
 #'   positive prices. Set \code{price_domain = "positive"} to require positive rates.
@@ -1698,8 +1698,11 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
             fit@model <- .promote_post_to_pre(last_result, cf@steps[[1L]])
             fit@observed$ownerPre <- .model_owner_ids(fit@model)
             fit
-        } else if (methods::is(last_result, "StructuralFit")) last_result else
+        } else {
+            # A result can retain an earlier pre-market for reporting.
+            # Preflight the new proposal against the realized tip.
             restore_market(base_fit, last_result)
+        }
         validate_counterfactual(current, cf)
     }
     reserved <- c("fit", "history", if (own_domain) "price_domain")
@@ -1742,7 +1745,7 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
     if (!isTRUE(return_path) && !isFALSE(return_path))
         stop("'return_path' must be TRUE or FALSE")
     if (return_path && (is.null(cf) || !.history_supported(fit)))
-        stop("return_path requires a Counterfactual and standard output Logit Bertrand")
+        stop("return_path requires a Counterfactual and a supported standard output model")
     if (!.model_registry_supports(fit@spec, "simulate")) {
         stop("simulate() currently supports Linear, LogLin, AIDS, and PCAIDS Bertrand models; Logit/CES Bertrand, Cournot, Stackelberg, auction, and bargaining models; nested Logit/CES Bertrand models; LogitCap-Bertrand; and BLP simulations.")
     }

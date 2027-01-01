@@ -1,3 +1,10 @@
+test_that("A: users can inspect and resume markets without exposing test helpers", {
+    public <- getNamespaceExports("antitrust")
+    expect_true(all(c("market_at", "branch_path", "model_capabilities",
+                      "validate_counterfactual", "checkEquilibrium") %in% public))
+    expect_false(any(c("checkTransition", "audit_transition", ".audit_transition") %in% public))
+})
+
 history_fit <- function() {
     specify("logit", "bertrand", prices = c(2, 2.3, 2.6),
         ownerPre = LETTERS[1:3], labels = letters[1:3], insideSize = 100,

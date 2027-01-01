@@ -44,8 +44,25 @@ compatible package builds. The path retains its original observations.
 A newly rebased market lacks calibration inputs for update or respecify.
 }
 \details{
-Supported for standard output Logit Bertrand and extensions implementing
+Supported for standard output Logit and CES Bertrand and Cournot,
+linear and log-linear homogeneous Cournot, and extensions implementing
 the restoration contract. Extension authors use \code{record_history()}
 after solving a path and implement \code{restore_market()} on the
 owning fit. The optional prefix describes a neutral change of mechanism.
+
+A restored Logit fit reports inside quantity. A restored CES fit
+reports inside expenditure and revenue shares. A restored homogeneous
+Cournot fit carries the realized plant capacities and scales the full
+marginal and variable cost functions by the accumulated shocks. A
+subsequent intervention therefore compounds from the chosen step.
+}
+\examples{
+fit <- specify("ces", "cournot", prices = c(2, 2.2, 2.4),
+    ownerPre = LETTERS[1:3], labels = letters[1:3], insideSize = 100,
+    parameters = list(gamma = 5, meanval = c(.9, .8, .6), shareInside = .7))
+first <- counterfactual(costs = c(b = -.1), label = "saving")
+path <- simulate(fit, first, return_path = TRUE)
+baseline <- market_at(path, "saving")
+revised <- simulate(branch_path(path, "saving"), counterfactual(quality = c(a = .1)))
+calcPrices(revised)
 }
