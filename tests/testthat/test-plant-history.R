@@ -28,6 +28,13 @@ test_that("A: a restored plant cannot reenter a closed market or drop a capacity
         quantities = matrix(rep(c(8/3, 2), each = 2), 2),
         margins = matrix(rep(1 - 2/p, each = 2), 2),
         cost = rep("constant", 2), ownerPre = LETTERS[1:2])
+    # At a binding capacity a rounded sum of two products can exceed
+    # the limit by a few ulps. Material excess output must still fail.
+    both <- simulate(fit, counterfactual(capacity = c(1.1, Inf)), return_path = TRUE)
+    binding <- market_at(both, 1)@model
+    expect_true(suppressWarnings(methods::validObject(binding)))
+    binding@quantityPre[1, 1] <- binding@quantityPre[1, 1] + 1e-5
+    expect_error(suppressWarnings(methods::validObject(binding)), "capacity")
     path <- simulate(fit, counterfactual(exit = 2, capacity = c(2, Inf)), return_path = TRUE)
     next_step <- counterfactual(costs = c(O1 = -.1))
     market <- market_at(path, 1)

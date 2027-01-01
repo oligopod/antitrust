@@ -142,12 +142,27 @@ record_history <- function(path, prefix = NULL) {
 #' the restoration contract. Extension authors use \code{record_history()}
 #' after solving a path and implement \code{restore_market()} on the
 #' owning fit. The optional prefix describes a neutral change of mechanism.
+#'
+#' A restored Logit fit reports inside quantity. A restored CES fit
+#' reports inside expenditure and revenue shares. A restored homogeneous
+#' Cournot fit carries the realized plant capacities and scales the full
+#' marginal and variable cost functions by the accumulated shocks. A
+#' subsequent intervention therefore compounds from the chosen step.
 #' @param path A recorded counterfactual path.
 #' @param i,from A step number or unique step label.
 #' @param object The owning fitted model.
 #' @param result A solved result, or NULL for the original baseline.
 #' @param prefix An earlier path retained across a neutral promotion.
 #' @return A standalone market or a counterfactual path.
+#' @examples
+#' fit <- specify("ces", "cournot", prices = c(2, 2.2, 2.4),
+#'     ownerPre = LETTERS[1:3], labels = letters[1:3], insideSize = 100,
+#'     parameters = list(gamma = 5, meanval = c(.9, .8, .6), shareInside = .7))
+#' first <- counterfactual(costs = c(b = -.1), label = "saving")
+#' path <- simulate(fit, first, return_path = TRUE)
+#' baseline <- market_at(path, "saving")
+#' revised <- simulate(branch_path(path, "saving"), counterfactual(quality = c(a = .1)))
+#' table(checkTransition(revised)$status)
 #' @export
 market_at <- function(path, i) {
     i <- .history_index(path, i)
