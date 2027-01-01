@@ -19,8 +19,9 @@ test_that("each policy step converts statutory duties exactly once", {
     revised <- add_step(first, duty = rates / 2, label = "Cut")
     expect_equal(revised@steps[[2]]@changes$tariff, 1 - 1 / (1 + rates / 2))
     expect_identical(revised@steps[[1]], first@steps[[1]])
-    expect_identical(counterfactual(duty = c(import = .25)),
-                     counterfactual(tariff = c(import = .2)))
+    statutory <- counterfactual(duty = c(import = .25))@steps[[1]]
+    expect_identical(statutory@changes, counterfactual(tariff = c(import = .2))@steps[[1]]@changes)
+    expect_identical(attr(statutory, "requested_duty"), c(import = .25))
     expect_identical(counterfactual(NULL, NULL, NULL, NULL, .25),
                      counterfactual(tariff = .25))
     expect_error(counterfactual(tariff = 0, duty = .25), "duty.*tariff")

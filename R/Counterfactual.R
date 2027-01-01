@@ -208,7 +208,9 @@ entrant <- function(label, meanval, cost, priceStart = NULL, ...) {
         quality = quality, entry = entry, core = core,
         combine = if (!identical(combine, FALSE)) .combine_options(combine)
     ))
-    .with_step_label(new("CounterfactualStep", changes = changes), label)
+    step <- .with_step_label(new("CounterfactualStep", changes = changes), label)
+    if (!is.null(duty)) attr(step, "requested_duty") <- duty
+    step
 }
 
 #' Specify simultaneous or sequential changes to a market
@@ -445,6 +447,10 @@ combine_counterfactuals <- function(...) {
     labels <- unique(labels[!is.na(labels)])
     label <- if (length(labels)) paste(labels, collapse = " + ")
     step <- .with_step_label(new("CounterfactualStep", changes = result), label)
+    for (object in objects) {
+        duty <- attr(object@steps[[1L]], "requested_duty", exact = TRUE)
+        if (!is.null(duty)) attr(step, "requested_duty") <- duty
+    }
     new("Counterfactual", steps = list(step))
 }
 

@@ -100,6 +100,14 @@ setMethod("comparison_data", "Cournot", function(object, request) {
 
 #' @export
 setMethod("comparison_data", "CounterfactualPath", function(object, request) {
+    # Levels at the final equilibrium need no intermediate accounts.
+    # Keep global numbering, including promoted histories.
+    if (identical(request$reference, "final") &&
+        !"consumer_welfare" %in% request$outcomes) {
+        n <- length(object@results)
+        return(list(steps = list(.extract_comparison(final_result(object), request)),
+                    labels = .step_label(object@steps[[n]]), final_index = n))
+    }
     steps <- lapply(object@results, .extract_comparison, request = request)
     # Re-evaluate compensation once across both endpoints. Only BLP
     # handles a shift to mean utility here, with fixed draws and roster.
@@ -255,7 +263,8 @@ setMethod("comparison_data", "CounterfactualPath", function(object, request) {
             z$active_pre <- NA
             z$reason[!z$active_post] <- "absent at target"
             z$delta[level] <- z$pct[level] <- NA_real_
-            z$reference_step[level] <- j
+            if (!is.null(x$final_index)) z$step <- x$final_index
+            z$reference_step[level] <- z$step[level]
             z$reference_label[level] <- label(j)
             z$basis[level & z$outcome == "price" & request$market] <- "final quantity-weighted mean"
             z$basis[!level] <- "change from own initial"
