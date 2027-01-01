@@ -109,3 +109,61 @@ test_that("A: alternative histories solve only the suffix and preflight all its 
     expect_equal(final_result(changed)@pricePost, simulate(standalone, next_step)@pricePost)
     expect_identical(calls, 2L)
 })
+
+test_that("A: a stored optimum for the wrong saving fails only the affected step", {
+    ids <- c("A", "B", "C")
+    fit <- calibrate("logit", "bertrand", prices = rep(10, 3),
+        shares = rep(.2, 3), margins = rep(.2, 3), ownerPre = ids,
+        labels = ids, insideSize = 600)
+    deal <- counterfactual(ownership = c(B = "A"), label = "merger")
+    path <- simulate(fit, add_step(deal, costs = c(B = -.1), label = "savings"))
+    original <- serialize(path, NULL)
+    expect_true(transition_ok(path))
+    expect_true(transition_ok(path, "savings"))
+    expect_equal(nrow(transition_ok(path, details = TRUE)), 0L)
+    expect_identical(serialize(path, NULL), original)
+
+    path@steps[[2]]@changes$costs <- c(B = -.05)
+    expect_true(transition_ok(path, 1))
+    expect_false(transition_ok(path, "savings"))
+    expect_false(transition_ok(path))
+    x <- transition_ok(path, details = TRUE)
+    expect_true(all(x$status == "fail" & x$stage == 2L))
+    cost <- x[x$check == "physical_cost", ]
+    expect_identical(cost$entity, "B")
+    expect_equal(as.numeric(cost$expected), 7.6)
+    expect_equal(as.numeric(cost$actual), 7.2)
+    expect_equal(cost$deviation, .4)
+    expect_true(all(checkEquilibrium(path, level = "full")$status == "pass"))
+})
+
+test_that("A: missing coverage never passes or hides a known mismatch", {
+    first <- counterfactual(costs = c(b = -.1), label = "same")
+    path <- simulate(history_fit(), add_step(first, costs = c(b = -.2), label = "same"))
+    expect_error(transition_ok(path, "same"), "unique")
+    expect_error(transition_ok(path, 0), "intervention")
+    expect_error(transition_ok(path, 3), "existing")
+    expect_error(transition_ok(path, details = NA), "details")
+    expect_error(transition_ok(path, tolerance = -1), "tolerance")
+    old <- path
+    old@diagnostics$history <- NULL
+    expect_identical(transition_ok(old), NA)
+    expect_identical(transition_ok(old, 2, details = TRUE)$status, "unavailable")
+    path@steps[[1]]@changes$future_field <- 1
+    expect_identical(transition_ok(path), NA)
+    expect_true(transition_ok(path, 2))
+    path@steps[[2]]@changes$costs <- c(b = -.3)
+    expect_false(transition_ok(path))
+    expect_setequal(unique(transition_ok(path, details = TRUE)$status), c("fail", "unavailable"))
+})
+
+test_that("A: named ownership factors retain labels and invalid keys cannot pass", {
+    owners <- setNames(factor("A"), "b")
+    path <- simulate(history_fit(), counterfactual(ownership = owners), return_path = TRUE)
+    expect_true(transition_ok(path))
+    path@steps[[1]]@changes$quality <- c(unknown = .2)
+    expect_identical(transition_ok(path), NA)
+    expect_match(transition_ok(path, details = TRUE)$message, "identifier")
+    path@steps[[1]]@changes$quality <- c(b = .2, b = 0)
+    expect_identical(transition_ok(path), NA)
+})

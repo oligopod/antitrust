@@ -101,6 +101,7 @@ reference:
   - entrant
   - advance_market
   - restore_market
+  - transition_ok
   - Counterfactual-class
   - CounterfactualStep-class
   - CounterfactualPath-class
