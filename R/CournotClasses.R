@@ -161,7 +161,11 @@ setClass(
 
     if(ncol(object@quantities) != nprods) stop("the number of columns in 'quantities' must equal the number of products")
 
-    if(any(rowSums(object@quantities,na.rm=TRUE) > object@capacitiesPre)){
+    # A promoted model retains calibration quantities for the solver's
+    # scale. Its current capacity instead constrains realized pre-output.
+    q <- if (is.null(attr(object, "antitrust_plant_cost_delta_pre", exact = TRUE)))
+      object@quantities else object@quantityPre
+    if(any(rowSums(q,na.rm=TRUE) > object@capacitiesPre)){
       stop("pre-merger plant output must be less than pre-merger capacity constraint")
     }
 

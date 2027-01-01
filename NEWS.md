@@ -1,3 +1,11 @@
+# antitrust 1.0.1.9040
+
+- Save and resume standard output CES Bertrand, Logit and CES Cournot, and
+  linear or log-linear homogeneous Cournot histories. Standalone plant
+  baselines preserve marginal and variable cost schedules.
+- Check realized demand, ownership, costs, capacities and profits with
+  `checkTransition()`. Extensions can supply an `audit_transition()` method.
+
 # antitrust 1.0.1.9037
 
 - Inspect a fit with `model_capabilities()`. Validate the complete proposal before solving, including resumed steps and newly entered products.

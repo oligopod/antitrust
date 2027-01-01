@@ -1,9 +1,32 @@
 # A path stores native results. The owning fit knows how to turn a result
 # into a fresh baseline. Only a change of family needs a second fit.
 .history_supported <- function(fit) {
-    identical(class(fit@model)[[1L]], "Logit") && isTRUE(fit@model@output) &&
-        identical(fit@spec$id, "logit::bertrand") &&
+    supported <- switch(class(fit@model)[[1L]],
+        Logit = "logit::bertrand", CES = "ces::bertrand",
+        LogitCournot = "logit::cournot", CESCournot = "ces::cournot",
+        Cournot = c("linear::cournot", "loglin::cournot"))
+    isTRUE(fit@model@output) && fit@spec$id %in% supported &&
         is.null(fit@diagnostics$custom_economics)
+}
+
+# At a standalone baseline subsequent shocks must act on the entire
+# realized cost schedule, even if the new equilibrium changes output.
+.scale_plant_cost <- function(fun, multiplier) {
+    force(fun)
+    force(multiplier)
+    if (multiplier == 1) return(fun)
+    function(q) multiplier * fun(q)
+}
+
+.restore_plant_market <- function(result) {
+    model <- .promote_post_to_pre(result, NULL)
+    k <- 1 + model@mcDelta
+    model@mcfunPre <- model@mcfunPost <- Map(.scale_plant_cost, model@mcfunPre, k)
+    model@vcfunPre <- model@vcfunPost <- Map(.scale_plant_cost, model@vcfunPre, k)
+    model@mcDelta[] <- 0
+    attr(model, "antitrust_plant_cost_delta_pre") <- model@mcDelta
+    model@quantityStart <- as.vector(model@quantityPre)
+    model
 }
 
 #' @rdname market_at
@@ -15,23 +38,33 @@ setGeneric("restore_market", function(object, result = NULL)
 #' @export
 setMethod("restore_market", "AntitrustFit", function(object, result = NULL) {
     if (!.history_supported(object))
-        stop("Market restoration requires standard output Logit Bertrand")
+        stop("Market restoration requires a supported standard output model")
     if (is.null(result)) return(object)
-    model <- advance_market(result)
+    plant <- methods::is(result, "Cournot")
+    model <- if (plant) .restore_plant_market(result) else advance_market(result)
     ids <- .model_owner_ids(model)
     if (is.null(ids)) ids <- model@ownerPre
     # Only the original fit retains calibration inputs. A new analysis
     # starts with current market levels, including new products.
     # Legacy input slots retain their calibration meaning (including the
     # strictly positive input shares of products that subsequently exited).
-    active <- model@subset
-    model@priceStart[active] <- model@pricePre[active]
+    if (plant) {
+        object@observed <- list(prices = model@pricePre, quantities = model@quantityPre,
+            ownerPre = ids, labels = model@labels, capacitiesPre = model@capacitiesPre,
+            productsPre = model@productsPre, quantityStart = model@quantityStart, output = TRUE)
+    } else {
+        active <- model@subset
+        model@priceStart[active] <- model@pricePre[active]
+        ces <- methods::is(model, "CES")
+        volume <- if (ces) calcRevenues(model, pre = TRUE) else calcQuantities(model, pre = TRUE)
+        object@observed <- list(prices = model@pricePre,
+            shares = calcShares(model, pre = TRUE, revenue = ces),
+            margins = calcMargins(model, pre = TRUE), ownerPre = ids, labels = model@labels,
+            priceOutside = model@priceOutside, priceStart = model@priceStart,
+            output = TRUE, insideSize = sum(volume[active]))
+    }
     object@model <- model
-    object@observed <- list(prices = model@pricePre, shares = calcShares(model, pre = TRUE),
-        margins = calcMargins(model, pre = TRUE), ownerPre = ids, labels = model@labels,
-        priceOutside = model@priceOutside, priceStart = model@priceStart,
-        output = TRUE, insideSize = sum(calcQuantities(model, pre = TRUE)[active]))
-    object@parameters <- model@slopes
+    object@parameters <- .model_parameters(model)
     object@diagnostics <- list(route = "market_at", source = "realized",
         status = "completed", solver = object@diagnostics$solver)
     object
@@ -104,7 +137,8 @@ record_history <- function(path, prefix = NULL) {
 #' compatible package builds. The path retains its original observations.
 #' A newly rebased market lacks calibration inputs for update or respecify.
 #'
-#' Supported for standard output Logit Bertrand and extensions implementing
+#' Supported for standard output Logit and CES Bertrand and Cournot,
+#' linear and log-linear homogeneous Cournot, and extensions implementing
 #' the restoration contract. Extension authors use \code{record_history()}
 #' after solving a path and implement \code{restore_market()} on the
 #' owning fit. The optional prefix describes a neutral change of mechanism.
@@ -129,7 +163,7 @@ market_at <- function(path, i) {
 branch_path <- function(path, from) {
     i <- .history_index(path, from)
     d <- .history_diagnostics(path, i)
-    # For constant-cost Logit every solved model already holds the vector
+    # Each solved model already holds the cumulative vector
     # relative to the original cost anchor. Never carry the discarded tip.
     if (methods::is(d$fit, "AntitrustFit"))
         d$cumulative_costs <- if (i) path@results[[i]]@mcDelta

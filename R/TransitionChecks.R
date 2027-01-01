@@ -5,6 +5,14 @@
 #' including when entry changes the set of products. Inspect every status.
 #' An unavailable check is not a pass. Use \code{\link{checkEquilibrium}}
 #' separately for the optimality conditions.
+#'
+#' Logit and CES audits compare demand, ownership, cost and profit at the
+#' product level. A quality change adds log(1 + change) to a Logit index
+#' and multiplies a CES weight by 1 + change. Homogeneous Cournot checks
+#' plant access and capacity, then evaluates the prior cost schedules at
+#' realized quantities with the proposed cost changes. No check re-solves
+#' the market. Extensions implement \code{audit_transition()} on their
+#' result class to submit model-specific comparisons.
 #' @param path A recorded \code{\link{CounterfactualPath}}.
 #' @param i A positive step number or unique label. NULL checks all steps.
 #' @param tolerance Nonnegative tolerance. Monetary totals scale by the larger of one
@@ -38,17 +46,42 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
         price = if (pre) model@pricePre else model@pricePost,
         effective = effective, physical = effective * retention, retention = retention,
         owner = owner, weights = if (pre) model@ownerPre else model@ownerPost,
-        core = core, alpha = model@slopes$alpha, meanval = model@slopes$meanval,
+        core = core, alpha = model@slopes$alpha, gamma = model@slopes$gamma,
+        meanval = model@slopes$meanval,
         size = model@mktSize)
 }
 
+.transition_values <- function(ids, base, values) {
+    if (is.null(values)) return(base)
+    if (is.null(names(values))) return(rep_len(values, length(ids)))
+    base[match(names(values), ids)] <- values
+    base
+}
+
+.audit_ownership <- function(ids, owner, weights, change, actual, actual_weights, add) {
+    if (is.matrix(change)) {
+        weights <- .align_market_matrix(change, ids, ids, "ownership")
+    } else {
+        if (length(owner) != length(ids)) {
+            # A matrix-only baseline has no firm IDs. New entrants are
+            # independent until a proposal assigns them to a firm.
+            original <- seq_len(nrow(weights))
+            expanded <- diag(length(ids))
+            expanded[original, original] <- weights
+            weights <- expanded
+            if (!is.null(change)) owner <- ids[max.col(weights, ties.method = "first")]
+        }
+        if (length(owner) == length(ids)) {
+            owner <- .transition_values(ids, owner, change)
+            add("firm", actual, as.character(owner), ids)
+            weights <- outer(owner, owner, "==")
+        }
+    }
+    add("ownership", all(actual_weights == weights), TRUE)
+    owner
+}
+
 .check_transition <- function(path, j, tolerance) {
-    before <- if (j == 1L) path@initial else path@results[[j - 1L]]
-    after <- path@results[[j]]
-    a <- .transition_state(before, j == 1L)
-    b <- .transition_state(after, FALSE)
-    step <- path@steps[[j]]
-    change <- step@changes
     rows <- list()
     add <- function(check, actual, expected, entity = "market", monetary = FALSE) {
         limit <- tolerance
@@ -60,6 +93,8 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
             entity <- "market"
         } else if (is.numeric(expected)) {
             error <- abs(as.numeric(actual) - as.numeric(expected))
+            # Equal unbounded plant capacities are an exact match.
+            error[which(is.infinite(expected) & actual == expected)] <- 0
             if (monetary) limit <- tolerance * pmax(1, abs(as.numeric(expected)))
         } else {
             limit <- 0
@@ -69,8 +104,31 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
             deviation = error, tolerance = limit, status = ifelse(is.na(error), "unavailable",
                 ifelse(is.finite(error) & error <= limit, "pass", "fail")), message = "", row.names = NULL)
     }
+    audit_transition(path@results[[j]], path, j, add)
+    if (!length(rows)) stop("No accounting checks supplied for this transition")
+    do.call(rbind, rows)
+}
+
+#' @rdname checkTransition
+#' @param object The solved result at step \code{i}, for method dispatch.
+#' @param add A callback \code{add(check, actual, expected, entity = "market",
+#'   monetary = FALSE)}. Extension methods submit one comparison per call
+#'   and use NULL for an unavailable reference. The return value is ignored.
+#' @export
+setGeneric("audit_transition", function(object, path, i, add)
+    standardGeneric("audit_transition"), signature = "object")
+
+#' @rdname checkTransition
+#' @export
+setMethod("audit_transition", "ANY", function(object, path, i, add) {
+    before <- if (i == 1L) path@initial else path@results[[i - 1L]]
+    after <- object
+    a <- .transition_state(before, i == 1L)
+    b <- .transition_state(after, FALSE)
+    step <- path@steps[[i]]
+    change <- step@changes
     boundary <- path@diagnostics$history$boundary
-    if (!is.null(boundary) && j == boundary + 1L) {
+    if (!is.null(boundary) && i == boundary + 1L) {
         promoted <- path@diagnostics$fit
         neutral <- .transition_state(promoted, TRUE)
         for (key in c("labels", "active", "effective", "physical", "retention", "owner",
@@ -82,39 +140,35 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
     }
     if (!is.null(change$combine)) {
         # Product combination is already defined by a public translation.
-        change <- resolve_product_combination(if (j == 1L) path@initial else
+        change <- resolve_product_combination(if (i == 1L) path@initial else
             advance_market(.path_market(before)), step, costs = a$physical)@changes
     }
     entrants <- change$entry
     ids <- c(a$labels, vapply(entrants, function(e) e@label, character(1)))
     add("roster", identical(as.character(b$labels), as.character(ids)), TRUE)
-    if (!identical(as.character(b$labels), as.character(ids))) return(do.call(rbind, rows))
+    if (!identical(as.character(b$labels), as.character(ids))) return(invisible(NULL))
     active <- c(a$active, rep(TRUE, length(entrants))) &
         .counterfactual_subset(change$exit, length(ids), ids)
     add("active", b$active, active, ids)
     add("demand_slope", b$alpha, a$alpha)
+    if (!is.null(a$gamma)) add("elasticity", b$gamma, a$gamma)
     add("market_size", b$size, a$size)
-    replace_values <- function(base, values) {
-        if (is.null(values)) return(base)
-        if (is.null(names(values))) return(rep_len(values, length(ids)))
-        base[match(names(values), ids)] <- values
-        base
-    }
-    q <- replace_values(numeric(length(ids)), change$quality)
+    q <- .transition_values(ids, numeric(length(ids)), change$quality)
     meanval <- c(a$meanval, vapply(entrants, function(e) e@meanval, numeric(1)))
-    add("mean_utility", b$meanval, meanval + log1p(q), ids)
+    expected <- if (is.null(a$gamma)) meanval + log1p(q) else meanval * (1 + q)
+    add("mean_utility", b$meanval, expected, ids)
     base <- c(a$physical, vapply(entrants, function(e) e@cost, numeric(1)))
-    cost <- base * (1 + replace_values(numeric(length(ids)), change$costs))
+    cost <- base * (1 + .transition_values(ids, numeric(length(ids)), change$costs))
     add("physical_cost", b$physical, cost, ids)
     tau <- change$tariff
     duty <- attr(step, "requested_duty", exact = TRUE)
     if (!is.null(duty)) tau <- duty / (1 + duty)
-    default <- .history_diagnostics(path, j)$history$entrant_retention
+    default <- .history_diagnostics(path, i)$history$entrant_retention
     retention <- c(a$retention, vapply(entrants, function(e) {
         if (is.null(default)) return(1)
         if (is.null(e@extras$tariff)) default else 1 - e@extras$tariff
     }, numeric(1)))
-    if (!is.null(tau)) retention <- replace_values(retention, 1 - tau)
+    if (!is.null(tau)) retention <- .transition_values(ids, retention, 1 - tau)
     add("retention", b$retention, retention, ids)
     add("effective_cost", b$effective, cost / retention, ids)
     owner <- a$owner
@@ -125,16 +179,7 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
         else while (firm %in% used) firm <- paste0("entrant:", firm)
         owner <- c(owner, firm)
     }
-    weights <- change$ownership
-    if (is.matrix(weights)) {
-        if (!is.null(rownames(weights))) weights <- weights[ids, ids, drop = FALSE]
-    } else if (length(owner) == length(ids)) {
-        owner <- replace_values(owner, weights)
-        add("firm", b$owner, as.character(owner), ids)
-        weights <- outer(owner, owner, "==")
-    } else if (is.null(weights) && !length(entrants)) weights <- a$weights
-    if (is.matrix(weights)) add("ownership", all(b$weights == weights), TRUE)
-    else add("ownership", NULL, NULL)
+    owner <- .audit_ownership(ids, owner, a$weights, change$ownership, b$owner, b$weights, add)
     if (!is.null(a$core) || !is.null(b$core)) {
         expected <- change$core
         if (is.null(expected)) expected <- owner[active & c(a$owner %in% a$core, rep(FALSE, length(entrants)))]
@@ -162,5 +207,53 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
             ((1 - retention) * b$price * quantities)[active], ids[active], monetary = TRUE)
         add("reported_cost", calcMC(after, pre = FALSE)[active], cost[active], ids[active])
     }
-    do.call(rbind, rows)
-}
+    invisible(NULL)
+})
+
+#' @rdname checkTransition
+#' @export
+setMethod("audit_transition", "Cournot", function(object, path, i, add) {
+    first <- i == 1L
+    old <- if (first) path@initial else path@results[[i - 1L]]
+    x <- path@steps[[i]]@changes
+    plants <- old@labels[[1L]]
+    markets <- old@labels[[2L]]
+    add("roster", identical(object@labels, old@labels), TRUE)
+    add("demand", object@demand, old@demand, markets)
+    add("demand_slope", object@slopes, old@slopes, markets)
+    add("intercept", object@intercepts, old@intercepts, markets)
+    retention <- getRetention(old, first)
+    add("retention", getRetention(object, FALSE), retention, markets)
+    active <- old@subset
+    if (length(active) != length(markets)) active <- rep(TRUE, length(markets))
+    active <- active & .counterfactual_subset(x$exit, length(markets), markets)
+    add("active", object@subset, active, markets)
+    available <- if (first) old@productsPre else old@productsPost
+    available[, !active] <- FALSE
+    add("production_access", all(object@productsPost == available), TRUE)
+    add("withdrawal", all(object@quantityPost[!available] == 0), TRUE)
+
+    weights <- if (first) old@ownerPre else old@ownerPost
+    .audit_ownership(plants, .model_owner_ids(old, first), weights, x$ownership,
+        .model_owner_ids(object, FALSE), object@ownerPost, add)
+    capacity <- if (first) old@capacitiesPre else old@capacitiesPost
+    capacity <- .transition_values(plants, capacity, x$capacity)
+    add("capacity", object@capacitiesPost, capacity, plants)
+
+    # Evaluate the preceding schedules at the realized output. A change in
+    # output alone can change both marginal and variable costs.
+    factor <- 1 + .transition_values(plants, numeric(length(plants)), x$costs)
+    if (!first) factor <- factor * (1 + old@mcDelta)
+    add("cost_multiplier", 1 + object@mcDelta, factor, plants)
+    q <- object@quantityPost
+    cost <- function(funs) {
+        factor * vapply(seq_along(plants), function(k) funs[[k]](q[k, ]), numeric(1))
+    }
+    mc <- cost(if (first) old@mcfunPre else old@mcfunPost)
+    vc <- cost(if (first) old@vcfunPre else old@vcfunPost)
+    add("physical_cost", calcMC(object, FALSE), mc, plants)
+    add("variable_cost", calcVC(object, FALSE), vc, plants, monetary = TRUE)
+    revenue <- rowSums(sweep(q, 2L, retention * object@pricePost, "*"), na.rm = TRUE)
+    add("producer_profit", calcProducerSurplus(object, FALSE),
+        revenue - vc, plants, monetary = TRUE)
+})

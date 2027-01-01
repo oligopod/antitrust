@@ -44,7 +44,8 @@ compatible package builds. The path retains its original observations.
 A newly rebased market lacks calibration inputs for update or respecify.
 }
 \details{
-Supported for standard output Logit Bertrand and extensions implementing
+Supported for standard output Logit and CES Bertrand and Cournot,
+linear and log-linear homogeneous Cournot, and extensions implementing
 the restoration contract. Extension authors use \code{record_history()}
 after solving a path and implement \code{restore_market()} on the
 owning fit. The optional prefix describes a neutral change of mechanism.
