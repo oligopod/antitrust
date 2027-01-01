@@ -1434,7 +1434,7 @@ setMethod("simulate_steps", "AntitrustFit", function(object, last_result, steps,
         if (!is.null(solved$baseline)) {
             attr(results[[i]], "equilibrium_baseline") <- solved$baseline
         }
-        state <- .promote_post_to_pre(solved$result, solved$step)
+        if (i < length(steps)) state <- .promote_post_to_pre(solved$result, solved$step)
     }
     out <- list(results = results, cumulative_costs = cumulative_costs)
     if (!is.null(solver)) out$solver <- solver
@@ -1484,6 +1484,8 @@ setMethod("simulate_steps", "AntitrustFit", function(object, last_result, steps,
 #'   The model's usual solver takes over if the update is inapplicable or fails
 #'   the level pricing conditions.
 #' @param isMax Whether to run the existing local profit-maximum check.
+#' @param return_path Set TRUE to retain a single structured intervention as a
+#'   resumable path for standard output Logit Bertrand. See \code{\link{market_at}}.
 #' @param price_domain Counterfactual price domain. By default, input flat, nested, and capacity Logit
 #'   and input BLP allow finite zero or negative rates. Other demand systems use
 #'   positive prices. Set \code{price_domain = "positive"} to require positive rates.
@@ -1588,7 +1590,7 @@ setGeneric("simulate", function(object, ...) standardGeneric("simulate"))
                                  capacitiesPost = NULL, bargpowerPost = NULL,
                                  revenueRetentionPost = NULL,
                                  solver = NULL, isMax = FALSE,
-                                 price_domain = NULL, ...) {
+                                 price_domain = NULL, ..., return_path = FALSE) {
     args <- c(
         list(fit = object, ownerPost = ownerPost, mcDelta = mcDelta,
              subset = subset),
@@ -1596,7 +1598,7 @@ setGeneric("simulate", function(object, ...) standardGeneric("simulate"))
         list(capacitiesPost = capacitiesPost, bargpowerPost = bargpowerPost,
              revenueRetentionPost = revenueRetentionPost,
              solver = solver, isMax = isMax,
-             price_domain = price_domain),
+             price_domain = price_domain, return_path = return_path),
         list(...)
     )
     do.call(.simulate_antitrust_fit, args)
@@ -1658,6 +1660,8 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
     if (is.null(base_fit)) {
         stop("'fit' CounterfactualPath does not retain enough diagnostics to resume simulation.")
     }
+    history <- resume_path@diagnostics$history
+    if (!is.null(history)) .require_history(resume_path)
     own_domain <- methods::is(base_fit, "AntitrustFit")
     capacity_logit <- own_domain && identical(base_fit@spec$demand, "logit_cap")
     if (own_domain && is.null(price_domain)) {
@@ -1666,6 +1670,12 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
             price_domain <- base_fit@model@control.equ$price_domain
     }
     price_domain <- .antitrust_simulation_price_domain(base_fit, price_domain)
+    if (!length(resume_path@steps) && !is.null(history)) {
+        if (own_domain)
+            return(simulate(base_fit, cf, price_domain = price_domain, return_path = TRUE,
+                solver = resume_path@diagnostics$solver, isMax = isTRUE(resume_path@diagnostics$isMax)))
+        return(simulate(restore_market(base_fit), cf, return_path = TRUE))
+    }
     last_result <- final_result(resume_path)
     if (own_domain) last_result <- .restore_path_owner_ids(resume_path, base_fit, last_result)
     if (own_domain && isFALSE(last_result@output) && methods::is(last_result, "Logit")) {
@@ -1676,11 +1686,23 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
         base_fit@model@control.equ$price_domain <- price_domain
         last_result@control.equ$price_domain <- price_domain
     }
-    # Reconstruct the roster in order. An appended change may address
-    # an earlier entrant, or incorrectly reference a product that exited.
-    validate_counterfactual(base_fit, new("Counterfactual",
-        steps = c(resume_path@steps, cf@steps)))
-    reserved <- if (own_domain) c("fit", "price_domain") else "fit"
+    # Older paths lack the restoration contract. Reconstruct their roster
+    # from the full proposal. New paths already have a solved, validated tip.
+    if (is.null(history)) {
+        validate_counterfactual(base_fit, new("Counterfactual",
+            steps = c(resume_path@steps, cf@steps)))
+    } else {
+        current <- if (own_domain) {
+            # Preflight only needs the promoted roster and cost anchor.
+            fit <- base_fit
+            fit@model <- .promote_post_to_pre(last_result, cf@steps[[1L]])
+            fit@observed$ownerPre <- .model_owner_ids(fit@model)
+            fit
+        } else if (methods::is(last_result, "StructuralFit")) last_result else
+            restore_market(base_fit, last_result)
+        validate_counterfactual(current, cf)
+    }
+    reserved <- c("fit", "history", if (own_domain) "price_domain")
     extra_state <- resume_path@diagnostics[setdiff(names(resume_path@diagnostics), reserved)]
     solved <- do.call(simulate_steps, c(
         list(base_fit, last_result, cf@steps), extra_state
@@ -1691,10 +1713,11 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
         steps = c(resume_path@steps, cf@steps),
         results = c(resume_path@results, solved$results),
         diagnostics = c(list(fit = base_fit),
+                        if (!is.null(history)) list(history = history),
                         if (own_domain) list(price_domain = price_domain),
                         solved[setdiff(names(solved), "results")])
     )
-    .antitrust_check_simulated_rates(result, price_domain)
+    if (is.null(history)) .antitrust_check_simulated_rates(result, price_domain)
     result
 }
 
@@ -1705,7 +1728,7 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
                      bargpowerPost = NULL,
                      revenueRetentionPost = NULL,
                      solver = NULL, isMax = FALSE,
-                     price_domain = NULL, ...) {
+                     price_domain = NULL, return_path = FALSE, ...) {
     dots <- list(...)
     price_domain <- .antitrust_simulation_price_domain(fit, price_domain)
     if (methods::is(fit@model, "Logit") && isFALSE(fit@model@output)) {
@@ -1716,6 +1739,10 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
     }
     cf <- if (methods::is(ownerPost, "Counterfactual")) ownerPost else NULL
 
+    if (!isTRUE(return_path) && !isFALSE(return_path))
+        stop("'return_path' must be TRUE or FALSE")
+    if (return_path && (is.null(cf) || !.history_supported(fit)))
+        stop("return_path requires a Counterfactual and standard output Logit Bertrand")
     if (!.model_registry_supports(fit@spec, "simulate")) {
         stop("simulate() currently supports Linear, LogLin, AIDS, and PCAIDS Bertrand models; Logit/CES Bertrand, Cournot, Stackelberg, auction, and bargaining models; nested Logit/CES Bertrand models; LogitCap-Bertrand; and BLP simulations.")
     }
@@ -1746,7 +1773,7 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
                  paste(unique(conflicts), collapse = ", "))
         }
 
-        if (length(cf@steps) > 1L) {
+        if (return_path || length(cf@steps) > 1L) {
             .check_model_extra_arguments(dots, character(), "simulate() on a path")
             if (!is.null(revenueRetentionPost)) {
                 stop("'revenueRetentionPost' is supported for one-step simulations; use sequential one-step fits for retention changes.")
@@ -1760,6 +1787,7 @@ setMethod("simulate", "ANY", function(object, nsim = 1, seed = NULL, ...) {
                 diagnostics = c(list(fit = fit, price_domain = price_domain), solved[setdiff(names(solved), "results")])
             )
             .antitrust_check_simulated_rates(result, price_domain)
+            if (.history_supported(fit)) result <- record_history(result)
             return(result)
         }
 
@@ -1945,6 +1973,8 @@ setMethod("respecify", "AntitrustFit", function(object, demand = NULL,
 
 .respecify_antitrust_fit <- function(fit, demand = NULL, conduct = NULL,
                       variant = NULL, ...) {
+    if (identical(fit@diagnostics$route, "market_at"))
+        stop("respecify() requires original model inputs, unavailable for a rebased market")
     extras <- list(...)
     if (length(extras) &&
         (is.null(names(extras)) || any(!nzchar(names(extras))))) {

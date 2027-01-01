@@ -22,7 +22,8 @@ simulate(object, ...)
   solver = NULL,
   isMax = FALSE,
   price_domain = NULL,
-  ...
+  ...,
+  return_path = FALSE
 )
 
 \S4method{simulate}{CounterfactualPath}(object, ownerPost = NULL, price_domain = NULL, ...)
@@ -80,6 +81,9 @@ the level pricing conditions.}
 \item{price_domain}{Counterfactual price domain. By default, input flat, nested, and capacity Logit
 and input BLP allow finite zero or negative rates. Other demand systems use
 positive prices. Set \code{price_domain = "positive"} to require positive rates.}
+
+\item{return_path}{Set TRUE to retain a single structured intervention as a
+resumable path for standard output Logit Bertrand. See \code{\link{market_at}}.}
 
 \item{nsim}{For objects that are not an \code{AntitrustFit} or
 \code{CounterfactualPath}, the number of simulated response vectors passed on

@@ -205,9 +205,10 @@ setMethod("summary", "CounterfactualPath", function(object) {
     }, integer(1))
     post <- vapply(results, .path_surplus, numeric(1), pre = FALSE)
     fit <- object@diagnostics$fit
-    pre <- if (length(results) && methods::is(object@initial, "Antitrust") &&
+    pre <- if (length(results) && (!is.null(object@diagnostics$history) ||
+               (methods::is(object@initial, "Antitrust") &&
                (is.null(fit) || methods::is(fit, "AntitrustFit")) &&
-               all(vapply(results, methods::is, logical(1), "Antitrust"))) {
+               all(vapply(results, methods::is, logical(1), "Antitrust"))))) {
         c(.path_surplus(object@initial, pre = TRUE), post[-length(post)])
     } else vapply(results, .path_surplus, numeric(1), pre = TRUE)
     data.frame(step = seq_along(steps),

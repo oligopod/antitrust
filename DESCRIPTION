@@ -1,7 +1,7 @@
 Package: antitrust
 Type: Package
 Title: Counterfactual Analysis of Mergers, Entry, Exit, Repositioning, and Costs
-Version: 1.0.1.9037
+Version: 1.0.1.9039
 Date: 2026-12-09
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
                   role = c("aut", "cre")),
@@ -106,6 +106,8 @@ Collate:
     'antitrust-deprecated.R'
     'realize_market.R'
     'Comparison.R'
+    'MarketHistory.R'
+    'TransitionChecks.R'
 Config/roxygen2/version: 8.0.0
 Config/testthat/edition: 3
 Config/antitrust/qa-canonical-r: 4.6.1
