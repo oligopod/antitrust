@@ -64,5 +64,5 @@ first <- counterfactual(costs = c(b = -.1), label = "saving")
 path <- simulate(fit, first, return_path = TRUE)
 baseline <- market_at(path, "saving")
 revised <- simulate(branch_path(path, "saving"), counterfactual(quality = c(a = .1)))
-table(checkTransition(revised)$status)
+calcPrices(revised)
 }

@@ -1,33 +1,14 @@
-#' Check realized changes against the recorded intervention
-#'
-#' Tests the accounting identities of each intervention independently of
-#' equilibrium convergence. The reference is the preceding solved market,
-#' including when entry changes the set of products. Inspect every status.
-#' An unavailable check is not a pass. Use \code{\link{checkEquilibrium}}
-#' separately for the optimality conditions.
-#'
-#' Logit and CES audits compare demand, ownership, cost and profit at the
-#' product level. A quality change adds log(1 + change) to a Logit index
-#' and multiplies a CES weight by 1 + change. Homogeneous Cournot checks
-#' plant access and capacity, then evaluates the prior cost schedules at
-#' realized quantities with the proposed cost changes. No check re-solves
-#' the market. Extensions implement \code{audit_transition()} on their
-#' result class to submit model-specific comparisons.
-#' @param path A recorded \code{\link{CounterfactualPath}}.
-#' @param i A positive step number or unique label. NULL checks all steps.
-#' @param tolerance Nonnegative tolerance. Monetary totals scale by the larger of one
-#'   and the absolute expected amount. Other numeric checks use absolute tolerance.
-#' @return A data frame of stages, checks, entities, absolute deviations,
-#'   tolerance, status and message.
-#' @export
-checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
+# Internal regression checks only. Compare one realized market with the
+# preceding state and recorded intervention without invoking the solver.
+# Package tests can supply a model-specific audit(object, path, i, add).
+checkTransition <- function(path, i = NULL, tolerance = 1e-6, audit = .audit_transition) {
     if (!is.numeric(tolerance) || length(tolerance) != 1L ||
         !is.finite(tolerance) || tolerance < 0) stop("Invalid tolerance")
     .require_history(path)
     stages <- if (is.null(i)) seq_along(path@steps) else .history_index(path, i)
     if (!length(stages) || any(stages == 0L)) stop("Select a recorded intervention")
     do.call(rbind, lapply(stages, function(j) {
-        tryCatch(.check_transition(path, j, tolerance), error = function(e)
+        tryCatch(.check_transition(path, j, tolerance, audit), error = function(e)
             data.frame(stage = j, check = "evaluation", entity = "market",
                 deviation = NA_real_, tolerance, status = "error", message = conditionMessage(e)))
     }))
@@ -81,7 +62,7 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
     owner
 }
 
-.check_transition <- function(path, j, tolerance) {
+.check_transition <- function(path, j, tolerance, audit) {
     rows <- list()
     add <- function(check, actual, expected, entity = "market", monetary = FALSE) {
         limit <- tolerance
@@ -104,23 +85,14 @@ checkTransition <- function(path, i = NULL, tolerance = 1e-6) {
             deviation = error, tolerance = limit, status = ifelse(is.na(error), "unavailable",
                 ifelse(is.finite(error) & error <= limit, "pass", "fail")), message = "", row.names = NULL)
     }
-    audit_transition(path@results[[j]], path, j, add)
+    audit(path@results[[j]], path, j, add)
     if (!length(rows)) stop("No accounting checks supplied for this transition")
     do.call(rbind, rows)
 }
 
-#' @rdname checkTransition
-#' @param object The solved result at step \code{i}, for method dispatch.
-#' @param add A callback \code{add(check, actual, expected, entity = "market",
-#'   monetary = FALSE)}. Extension methods submit one comparison per call
-#'   and use NULL for an unavailable reference. The return value is ignored.
-#' @export
-setGeneric("audit_transition", function(object, path, i, add)
-    standardGeneric("audit_transition"), signature = "object")
-
-#' @rdname checkTransition
-#' @export
-setMethod("audit_transition", "ANY", function(object, path, i, add) {
+.audit_transition <- function(object, path, i, add) {
+    if (methods::is(object, "Cournot"))
+        return(.audit_plant_transition(object, path, i, add))
     before <- if (i == 1L) path@initial else path@results[[i - 1L]]
     after <- object
     a <- .transition_state(before, i == 1L)
@@ -208,11 +180,9 @@ setMethod("audit_transition", "ANY", function(object, path, i, add) {
         add("reported_cost", calcMC(after, pre = FALSE)[active], cost[active], ids[active])
     }
     invisible(NULL)
-})
+}
 
-#' @rdname checkTransition
-#' @export
-setMethod("audit_transition", "Cournot", function(object, path, i, add) {
+.audit_plant_transition <- function(object, path, i, add) {
     first <- i == 1L
     old <- if (first) path@initial else path@results[[i - 1L]]
     x <- path@steps[[i]]@changes
@@ -256,4 +226,4 @@ setMethod("audit_transition", "Cournot", function(object, path, i, add) {
     revenue <- rowSums(sweep(q, 2L, retention * object@pricePost, "*"), na.rm = TRUE)
     add("producer_profit", calcProducerSurplus(object, FALSE),
         revenue - vc, plants, monetary = TRUE)
-})
+}

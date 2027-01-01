@@ -162,7 +162,7 @@ record_history <- function(path, prefix = NULL) {
 #' path <- simulate(fit, first, return_path = TRUE)
 #' baseline <- market_at(path, "saving")
 #' revised <- simulate(branch_path(path, "saving"), counterfactual(quality = c(a = .1)))
-#' table(checkTransition(revised)$status)
+#' calcPrices(revised)
 #' @export
 market_at <- function(path, i) {
     i <- .history_index(path, i)
