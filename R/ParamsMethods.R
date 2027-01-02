@@ -2170,6 +2170,12 @@ setMethod(
   invisible(NULL)
 }
 
+# A common proportional price change preserves within-nest shares.
+# The sign follows from gamma and the current outside expenditure share.
+.ces_market_elasticity <- function(gamma, shares) {
+  (1 - gamma) * (1 - sum(shares)) - 1
+}
+
 #' @rdname Params-Methods
 #' @export
 setMethod(
@@ -2234,8 +2240,7 @@ setMethod(
         elasticity, retainedOwner, predshares, if (output) -1 else 1
       )
 
-      elasticity_gap <- ifelse(output, 1, -1) *
-        ((1 - gamma) * (1 - sum(predshares)) - 1) - mktElast
+      elasticity_gap <- .ces_market_elasticity(gamma, predshares) - mktElast
       .ces_calibration_loss(marginsCand - margins, prices, prod_weights,
                             elasticity_gap, diagnose)
     }
@@ -2337,8 +2342,7 @@ setMethod(
         elasticity, retainedOwner, predshares, if (output) -1 else 1
       )
 
-      elasticity_gap <- ifelse(output, 1, -1) *
-        ((1 - gamma) * (1 - sum(predshares)) - 1) - mktElast
+      elasticity_gap <- .ces_market_elasticity(gamma, predshares) - mktElast
       .ces_calibration_loss(marginsCand - margins, prices, prod_weights,
                             elasticity_gap, diagnose)
     }
@@ -3297,8 +3301,7 @@ setMethod(
       outSign <- ifelse(output, 1, -1)
       marginsCand <- outSign * (1 / gamma + ((gamma - 1) * (1 + safe_alpha) / denom) * firmShares)
 
-      elasticity_gap <- ifelse(output, 1, -1) *
-        ((1 - gamma) * (1 - sum(predshares)) - 1) - mktElast
+      elasticity_gap <- .ces_market_elasticity(gamma, predshares) - mktElast
       .ces_calibration_loss(marginsCand - margins, prices, prod_weights,
                             elasticity_gap, diagnose)
     }
