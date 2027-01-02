@@ -43,7 +43,7 @@ test_that("flat LogitBLP elasticities match the independent draw loop", {
         aggregate_shares <- calcShares(model, pre = FALSE)
         aggregate_shares[is.na(aggregate_shares)] <- 0
         expected_elast <- expected_partial *
-            outer(1 / pmax(aggregate_shares, 1e-10), model@pricePost)
+            outer(1 / ifelse(aggregate_shares > 0, aggregate_shares, 1), model@pricePost)
         expected_elast <- expected_elast * outer(active, active)
         observed_elast <- elast(model, pre = FALSE)
         expect_equal(unname(observed_elast), unname(expected_elast),

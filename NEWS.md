@@ -1,3 +1,8 @@
+# antitrust 1.0.1.9042
+
+- Use the current outside expenditure share for aggregate CES elasticity, including input calibration and nested post-merger markets.
+- Preserve small positive BLP shares when computing elasticities and implied costs. Allow a single remaining product after exit.
+
 # antitrust 1.0.1.9041
 
 - Check a step or an entire counterfactual path with `transition_ok()`.
