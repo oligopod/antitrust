@@ -181,7 +181,7 @@ setMethod(
   definition = function(object, pre = TRUE, market = FALSE, partial = FALSE) {
     # Get subsetting info and prices
     if (pre) {
-      subset <- rep(TRUE, length(object@labels))
+      subset <- .cv_pre_subset(object, NULL)
       prices <- object@pricePre
     } else {
       subset <- object@subset
@@ -215,7 +215,7 @@ setMethod(
       S <- shares_draw
       S[!active_draw] <- 0
       a <- draw_weights * alphas
-      partial_deriv <- diag(drop(S %*% a)) -
+      partial_deriv <- diag(drop(S %*% a), nrow = nprods) -
         sweep(S, 2L, a, "*") %*% t(S)
     } else {
       ## Nested (one-nest) draw Jacobians, aggregated over draws by matrix
@@ -242,23 +242,11 @@ setMethod(
       partial_deriv <- partial_deriv * outer(subset, subset)
     }
 
-    # If market elasticity is requested
+    # Differentiate total active sales under a common proportional price change.
+    # Contract the share Jacobian directly, including a one-product market.
     if (market) {
-      # Calculate elasticities from partials
-      shares_for_elast <- pmax(shares, 1e-10) # Avoid division by zero
-      elast_mat <- partial_deriv * (outer(1 / shares_for_elast, prices))
-
-      # Mask out inactive products
-      elast_mat <- elast_mat * outer(subset, subset)
-
-      # Calculate market elasticity as weighted average of row sums
-      active_shares <- shares[subset]
-      inside_shares <- active_shares / sum(active_shares)
-      active_elast <- elast_mat[subset, subset]
-      mkt_elast <- sum(inside_shares * rowSums(active_elast))
-
-      names(mkt_elast) <- NULL
-      return(mkt_elast)
+      active <- partial_deriv[subset, subset, drop = FALSE]
+      return(unname(sum(active %*% prices[subset]) / sum(shares[subset])))
     }
 
     # Return partials if requested
@@ -269,12 +257,14 @@ setMethod(
       return(partial_deriv)
     }
 
-    # Calculate elasticities
-    shares_for_elast <- pmax(shares, 1e-10) # Avoid division by zero
-    elast <- partial_deriv * (outer(1 / shares_for_elast, prices))
-
-    # Zero out entries for inactive products
-    elast <- elast * outer(subset, subset)
+    # Divide before multiplying by price. Flooring a positive share distorts
+    # both the log derivative and the implied marginal cost.
+    positive <- subset & shares > 0
+    elast <- matrix(0, nprods, nprods)
+    elast[positive, subset] <- sweep(
+      partial_deriv[positive, subset, drop = FALSE] / shares[positive],
+      2L, prices[subset], "*"
+    )
 
     dimnames(elast) <- list(object@labels, object@labels)
     return(elast)
@@ -372,13 +362,11 @@ setMethod(
   signature = "CES",
   definition = function(object, pre = TRUE, market = FALSE) {
     gamma <- object@slopes$gamma
-    output <- object@output
 
     shares_r <- calcShares(object, pre, revenue = TRUE)
 
     if (market) {
-      outSign <- ifelse(output, 1, -1)
-      elast <- outSign * ((1 - gamma) * (1 - sum(shares_r)) - 1)
+      elast <- .ces_market_elasticity(gamma, shares_r)
       names(elast) <- NULL
     } else {
       nprods <- length(shares_r)
@@ -406,11 +394,7 @@ setMethod(
     sharesNests <- shares / tapply(shares, nests, sum, na.rm = TRUE)[nests]
 
     if (market) {
-      alpha <- object@slopes$alpha
-      if (is.null(alpha)) {
-        stop("'shareInside' must be between 0 and 1 to  calculate Market Elasticity")
-      }
-      elast <- outSign * ((1 + alpha) * (1 - gamma) * sum(shares) * (1 - sum(shares)) - 1)
+      elast <- .ces_market_elasticity(gamma, shares)
       names(elast) <- NULL
     } else {
       nprods <- length(shares)
